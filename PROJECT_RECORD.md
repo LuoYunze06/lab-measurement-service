@@ -47,6 +47,10 @@ discussions and the project board. A private repository would be a submission no
 | A | domain model, persistence, REST API |
 | B | command-line client, contract and integration tests |
 
+A is Han Wentao ([@Han-Wentao](https://github.com/Han-Wentao)); B is Chen Liyi
+([@chenliyi-cly](https://github.com/chenliyi-cly)). Both hold Write access rather than Admin, so
+that neither can alter the protection rule that applies to their own merges.
+
 ### State of the toolchain
 
 - Repository created, public, default branch `main`

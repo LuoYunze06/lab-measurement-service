@@ -14,11 +14,13 @@ Gradle build, the service and the client arrive on Day 2.
 
 | Member | GitHub | Responsibility |
 |---|---|---|
-| Luo Yunze | [@LuoYunze06](https://github.com/LuoYunze06) | repository, pipeline, release |
-| | | service and domain model |
-| | | client and tests |
+| Luo Yunze | [@LuoYunze06](https://github.com/LuoYunze06) | repository, pipeline, quality gate, release |
+| Han Wentao | [@Han-Wentao](https://github.com/Han-Wentao) | domain model, persistence, REST API |
+| Chen Liyi | [@chenliyi-cly](https://github.com/chenliyi-cly) | command-line client, contract and integration tests |
 
-The two open rows are filled in when the collaborators accept their invitations.
+All three hold Write access, deliberately not Admin: with Write, nobody can edit the protection
+rule they are themselves subject to. In the issues and in `PROJECT_RECORD.md`, **A is Han Wentao**
+and **B is Chen Liyi**.
 
 ## Where the work is described
 
