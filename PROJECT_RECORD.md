@@ -20,10 +20,17 @@ service; and its invariants are simple enough to divide cleanly between three pe
 person becoming a bottleneck.
 
 **Ktor 2.3.12 rather than Spring Boot.** Seven days is the whole schedule, and Spring Boot's
-start-up, reflection and configuration surface buy nothing here: the API is seven endpoints and the
+start-up, reflection and configuration surface buy nothing here: the API is eight endpoints and the
 grading looks at whether the pipeline works, not at the framework's features. Ktor starts in
 milliseconds, which also keeps the integration tests honest — they run the real application rather
 than a mock of it.
+
+**Eight endpoints, not seven.** The first draft of the contract listed seven and had no way to
+create an experiment, so every recording would have answered 404 — the data path had no entry. A
+`POST /experiments` endpoint was added before any code existed, together with a matching
+`new-experiment` command in the client, so the demonstration does not need `curl`. Changing the
+contract at this point costs one paragraph; changing it after two people have written code against
+it costs a rewrite.
 
 **H2 in file mode rather than a flat JSON file.** The domain needs range queries and aggregation;
 doing either over a JSON array means loading everything and filtering in memory, which is exactly
@@ -47,12 +54,21 @@ discussions and the project board. A private repository would be a submission no
 | A | domain model, persistence, REST API |
 | B | command-line client, contract and integration tests |
 
+A is Han Wentao ([@Han-Wentao](https://github.com/Han-Wentao)); B is Chen Liyi
+([@chenliyi-cly](https://github.com/chenliyi-cly)). Both hold Write access rather than Admin, so
+that neither can alter the protection rule that applies to their own merges.
+
 ### State of the toolchain
 
 - Repository created, public, default branch `main`
 - `main` protected: pull request required, 1 approval, stale approvals dismissed, force push and
   deletion refused, administrators included
-- Project board: created, four columns
+- Both teammates hold Write access and have accepted the invitation
+- Project board `Lab measurement service 1.0`, four columns (Todo, In Progress, In Review, Done),
+  linked to the repository and visible to the assessor
+- Sixteen issues, one per day per person, each assigned and carrying its acceptance condition
+- Contract documents `docs/api.md` (eight endpoints) and `docs/cli.md` created, to be filled on
+  Day 1 by A and B
 - CI: not wired yet — Day 2
 - Build: no Gradle wrapper yet — Day 2
 
