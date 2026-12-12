@@ -30,10 +30,12 @@ One branch per day per person. A branch that lives for a week becomes a branch n
 
 With three members, one approval is the requirement, but the reviewer rotates so that every member
 leaves approving reviews in the history:
+The cycle runs C → A → B → C: each member reviews one pull request a day, and no pull request is
+reviewed by the person who wrote it.
 
-- a pull request opened by A is reviewed by B
-- one opened by B is reviewed by C
-- one opened by C is reviewed by A
+- a pull request opened by A is reviewed by C
+- one opened by B is reviewed by A
+- one opened by C is reviewed by B
 
 Nobody approves their own pull request. A review is a question about a real decision, not "LGTM";
 the comment says what could go wrong or what is missing.
