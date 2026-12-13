@@ -121,8 +121,47 @@ this, so the fix is in the first commit rather than in a panic later.
 
 - `./gradlew clean build` green locally on JDK 17: three modules, 15 tasks, 5m24s on the first run
   (dependency download; the incremental build is seconds)
-- Every module reports `NO-SOURCE` for tests — no test source exists yet, which is Day 3's work
+- Every module reported `NO-SOURCE` for tests when the baseline landed. This section
+  describes that commit, not the end of the day: A and B filled their modules afterwards, see
+  "End of Day 2" below.
 - `.github/workflows/build.yml` added: `quality-gate` on every push, pull request and `v*` tag;
   first run pending
 - detekt: not wired yet — Day 3
 - JaCoCo threshold: report only is Day 3, the gate that blocks a merge is Day 4
+
+### End of Day 2 — what actually landed
+
+Day 2 was three branches, and the order mattered: the build baseline had to exist before the other two
+could compile, so C's #20 landed first and A's #22 and B's #21 followed on top of it.
+
+- **C (#20, merged 12073c7)** — three modules, one toolchain, and `quality-gate` on every push. 15 tasks,
+  green. The job name is now the thing Day 5 depends on.
+- **A (#22, merged 1b60ec6)** — `domain` (value classes, `MeasurementUnit`, `Outcome`/`DomainError`, DTOs,
+  one `ApiJson`), `schema.sql` with three indexes, and two repositories in plain JDBC. 36 + 13 tests.
+- **B (#21, merged 0b28131)** — the CLI skeleton: one hand-written parser, `help` generated from the
+  dispatch table, `health` with a two-second budget, eight data commands registered but exiting 1.
+
+**The review that earned its keep.** C reviewed #22 and found that `Database.transaction` rolled back only
+on `SQLException`, while the `finally` restored `autoCommit = true` — which the JDBC spec defines as
+committing the open transaction. A non-SQL exception inside the block would therefore have committed a
+half-written batch. A fixed it in `e230334` and added a test that was checked against the previous code:
+it fails there with the row still present, which is the only evidence that a regression test works.
+
+**main went red, and that is recorded rather than tidied away.** #21 merged at 03:50 and the run on `main`
+failed at 03:52: `a tag filter returns one row per reading` expected `[1.0, 2.0]` and got `[2.0, 1.0]`.
+The test had inserted three readings at the same `recordedAt`, and ordering breaks ties by random UUID, so
+the assertion was on the tie-break rather than on the filter. It passed on Windows twice and failed on the
+Linux runner. Fixed in #23 (`4b1a1e2`), test-only, three consecutive local runs green.
+
+The lesson is in the review thread and worth repeating here: a green pull request is not evidence that
+`main` is green, because the merged tree is a tree nobody built. From Day 3 the merged run is checked, not
+only the branch run.
+
+**State at the end of Day 2**
+
+- `main` = `4b1a1e2`, one branch, no open pull requests
+- `quality-gate` green on `main`; branch protection unchanged (1 approval, stale dismiss, conversation
+  resolution, admins enforced, no force push, no deletion); required status checks still unset — that is #11
+- 48 tests: 36 in `domain`, 12 in `service`
+- Issues #1–#6 closed, #7–#16 open; board cards for #1–#6 in Done
+- Review rotation held for every merge: B → C, C → A, A → B
