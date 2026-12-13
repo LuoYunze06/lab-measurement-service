@@ -3,7 +3,9 @@
 # which looks like a missing file rather than a line ending.
 * text=auto
 
-*.bat text eol=crlf
+*.bat -text
+# The batch file is stored byte-for-byte with CRLF already in it; marking it text as well makes
+# every Windows checkout report a phantom modification against a normalised blob.
 gradlew text eol=lf
 
 *.jar binary
