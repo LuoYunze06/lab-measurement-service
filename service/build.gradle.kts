@@ -1,4 +1,4 @@
-// Placeholder build file, owned by A from the next commit onward.
+// Owned by A from Day 2 onward.
 // The service is a Ktor application on Netty, packaged into a runnable jar. Nothing in this file
 // decides behaviour: the endpoints, the validation and the storage live in src/main/kotlin.
 
