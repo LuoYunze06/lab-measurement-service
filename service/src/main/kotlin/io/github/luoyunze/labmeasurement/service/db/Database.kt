@@ -2,7 +2,6 @@ package io.github.luoyunze.labmeasurement.service.db
 
 import java.sql.Connection
 import java.sql.DriverManager
-import java.sql.SQLException
 
 /**
  * The connection factory, and the only place the JDBC URL is written.
@@ -36,6 +35,13 @@ class Database(val url: String) {
     /**
      * Runs the block inside a transaction: commit when it returns, roll back when it throws.
      *
+     * Rolling back on `Exception` rather than on `SQLException` is deliberate and was a review finding.
+     * The JDBC spec says calling `setAutoCommit(true)` while a transaction is open **commits** it, so
+     * catching only SQL exceptions would let the `finally` below commit a half-written batch whenever the
+     * block threw anything else — and `UUID.fromString` throwing `IllegalArgumentException` on a malformed
+     * id is exactly such a case. `Error` is left alone: an `OutOfMemoryError` should take the process down
+     * rather than start a rollback it cannot be trusted to finish.
+     *
      * Autocommit is restored on the way out even if the rollback itself fails, because a connection that
      * leaves this method with autocommit off would silently hold a transaction open.
      */
@@ -45,7 +51,7 @@ class Database(val url: String) {
             val result = block(connection)
             connection.commit()
             result
-        } catch (failure: SQLException) {
+        } catch (failure: Exception) {
             connection.rollback()
             throw failure
         } finally {

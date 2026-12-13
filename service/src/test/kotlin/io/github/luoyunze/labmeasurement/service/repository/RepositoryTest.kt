@@ -6,6 +6,7 @@ import io.github.luoyunze.labmeasurement.domain.Measurement
 import io.github.luoyunze.labmeasurement.domain.MeasurementUnit
 import io.github.luoyunze.labmeasurement.domain.Outcome
 import io.github.luoyunze.labmeasurement.service.db.Database
+import java.sql.Timestamp
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -216,5 +217,36 @@ class RepositoryTest {
 
         assertThrows<Exception> { measurements.insertAll(listOf(valid, orphan)) }
         assertEquals(emptyList<Measurement>(), measurements.query())
+    }
+
+    /**
+     * The case the batch test above cannot reach: a failure that is not a `SQLException`.
+     *
+     * C caught this in review. `Database.transaction` used to roll back only on `SQLException`, and the
+     * `finally` restored `autoCommit = true` — which the JDBC spec defines as *committing* an open
+     * transaction. A row written and then followed by an `IllegalStateException` would have been committed.
+     * This test inserts through the transaction's own connection on purpose: a repository call opens its own
+     * connection and would commit independently, hiding the bug it is supposed to expose.
+     */
+    @Test
+    fun `a non-SQL failure inside a transaction also rolls back`() {
+        val stored = experiment()
+
+        assertThrows<IllegalStateException> {
+            database.transaction { connection ->
+                connection.prepareStatement(
+                    "INSERT INTO experiment (id, name, description, created_at) VALUES (?, ?, ?, ?)",
+                ).use { statement ->
+                    statement.setObject(1, UUID.fromString(stored.id.value))
+                    statement.setString(2, stored.name)
+                    statement.setString(3, stored.description)
+                    statement.setTimestamp(4, Timestamp.from(stored.createdAt))
+                    statement.executeUpdate()
+                }
+                throw IllegalStateException("a failure the SQL layer never sees")
+            }
+        }
+
+        assertEquals(emptyList<Experiment>(), experiments.findAll())
     }
 }
