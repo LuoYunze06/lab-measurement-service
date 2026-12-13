@@ -162,6 +162,6 @@ only the branch run.
 - `main` = `4b1a1e2`, one branch, no open pull requests
 - `quality-gate` green on `main`; branch protection unchanged (1 approval, stale dismiss, conversation
   resolution, admins enforced, no force push, no deletion); required status checks still unset — that is #11
-- 48 tests: 36 in `domain`, 12 in `service`
+- 49 tests: 36 in `domain`, 13 in `service`
 - Issues #1–#6 closed, #7–#16 open; board cards for #1–#6 in Done
 - Review rotation held for every merge: B → C, C → A, A → B
