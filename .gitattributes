@@ -1,0 +1,11 @@
+# Line endings are a build concern, not a matter of taste. Git for Windows converts text files on
+# checkout; if gradlew arrives in CI with CRLF the shebang breaks and the job dies with exit 126,
+# which looks like a missing file rather than a line ending.
+* text=auto
+
+*.bat text eol=crlf
+gradlew text eol=lf
+
+*.jar binary
+*.mv.db binary
+*.trace.db binary
