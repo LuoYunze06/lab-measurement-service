@@ -130,9 +130,14 @@ class RepositoryTest {
     fun `a tag filter returns one row per reading, not one per tag row`() {
         val parent = experiment()
         experiments.insert(parent)
-        val both = reading(parent.id, 1.0, tags = listOf("run1", "run2"))
-        val onlyOne = reading(parent.id, 2.0, tags = listOf("run1"))
-        val none = reading(parent.id, 3.0, tags = listOf("other"))
+        // Distinct timestamps are not decoration here. Ordering is by recorded_at and then by id, and ids
+        // are random UUIDs, so three readings written at the same instant come back in an order decided by
+        // their UUIDs. This test passed on Windows and failed on the Linux runner for exactly that reason:
+        // it was asserting an order the contract never promises. Equal timestamps have no defined order
+        // beyond "stable", and a test must not turn "stable" into "the order I inserted them in".
+        val both = reading(parent.id, 1.0, clock.plusSeconds(1), tags = listOf("run1", "run2"))
+        val onlyOne = reading(parent.id, 2.0, clock.plusSeconds(2), tags = listOf("run1"))
+        val none = reading(parent.id, 3.0, clock.plusSeconds(3), tags = listOf("other"))
         listOf(both, onlyOne, none).forEach { measurements.insert(it) }
 
         val tagged = measurements.query(tag = "run1")
