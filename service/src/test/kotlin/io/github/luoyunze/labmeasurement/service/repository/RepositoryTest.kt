@@ -161,7 +161,9 @@ class RepositoryTest {
     fun `limit applies after ordering, keeping the earliest readings`() {
         val parent = experiment()
         experiments.insert(parent)
-        (1..5).forEach { index -> measurements.insert(reading(parent.id, index.toDouble(), clock.plusSeconds(index.toLong()))) }
+        (1..5).forEach { index ->
+            measurements.insert(reading(parent.id, index.toDouble(), clock.plusSeconds(index.toLong())))
+        }
 
         val limited = measurements.query(experimentId = parent.id, limit = 2)
 
@@ -248,7 +250,7 @@ class RepositoryTest {
                     statement.setTimestamp(4, Timestamp.from(stored.createdAt))
                     statement.executeUpdate()
                 }
-                throw IllegalStateException("a failure the SQL layer never sees")
+                error("a failure the SQL layer never sees")
             }
         }
 

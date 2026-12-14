@@ -49,6 +49,10 @@ class ExperimentRepository(private val database: Database) {
             }
         }
 
+    // The numbers are JDBC parameter positions, in the order INSERT lists its columns. Naming them would add
+    // four constants that must be renumbered together whenever the list changes — a place for a silent
+    // off-by-one, not a defence against one.
+    @Suppress("MagicNumber")
     private fun PreparedStatement.bind(experiment: Experiment) {
         setObject(1, UUID.fromString(experiment.id.value))
         setString(2, experiment.name)

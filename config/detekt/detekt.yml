@@ -1,0 +1,77 @@
+# detekt, as this project uses it.
+#
+# `buildUponDefaultConfig` in build.gradle.kts means everything below is a delta from detekt's own defaults,
+# not a ruleset of our own. That matters: a hand-written config tends to be a list of the rules that happened
+# to pass on the day it was written, and it stops meaning anything the moment the code moves.
+#
+# Every deviation carries its reason. A rule switched off with no comment is indistinguishable from a rule
+# nobody noticed, and the point of a gate is that a reader can tell which is which.
+
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: true
+
+style:
+  ThrowsCount:
+    # A parser that refuses in several distinct ways — unknown option, missing value, option given twice —
+    # says more by throwing per case than by folding them all into one nullable and unwinding at the end.
+    # Raising the limit is a statement about that style, so it lives here rather than in three suppressions.
+    max: 5
+    excludeGuardClauses: false
+
+  MaxLineLength:
+    # 120 fits two code columns on a laptop and matches the width the Markdown in this repo is wrapped to.
+    maxLineLength: 120
+    # A long line that is only a URL or an import is not a readability problem.
+    excludeCommentStatements: true
+
+  MagicNumber:
+    # Contract limits are shipped as constants in the domain classes, so a magic number in this codebase is
+    # almost always a real one. 1000 appears as a batch cap and a limit cap; both are named constants.
+    ignoreEnums: true
+    ignorePropertyDeclaration: true
+
+  ReturnCount:
+    # Guard clauses are how the validation functions say "no" early; counting them as returns would push the
+    # code into nested ifs that read worse than the rule's concern.
+    max: 4
+    excludeGuardClauses: true
+    excludeReturnFromLambda: true
+
+complexity:
+  LongParameterList:
+    # Measurement.create takes the contract's own field list in the contract's order, and every parameter
+    # after the third has a default. Splitting it into a builder would move the field list somewhere a reader
+    # has to go looking for it.
+    functionThreshold: 8
+    constructorThreshold: 8
+    ignoreDefaultParameters: true
+    ignoreDataClasses: true
+
+  TooManyFunctions:
+    # The repositories and the API surface are wide by nature — one function per query, one per endpoint.
+    thresholdInFiles: 20
+    thresholdInClasses: 20
+    thresholdInInterfaces: 20
+    thresholdInObjects: 20
+    ignoreDeprecated: true
+    ignorePrivate: false
+    ignoreOverridden: true
+
+naming:
+  FunctionNaming:
+    # Test method names are sentences with backticks; they are read as documentation of the contract.
+    excludes: ["**/test/**"]
+
+comments:
+  UndocumentedPublicClass:
+    # Every public type in this project carries a KDoc block, but the check would also fire on data classes
+    # whose name is the documentation. The team writes the comments by hand; this is not what enforces it.
+    active: false
+  UndocumentedPublicFunction:
+    active: false
+  UndocumentedPublicProperty:
+    active: false

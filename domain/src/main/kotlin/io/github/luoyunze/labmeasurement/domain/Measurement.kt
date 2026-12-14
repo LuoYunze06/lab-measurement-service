@@ -71,17 +71,22 @@ data class Measurement(
             recordedAt: Instant? = null,
             now: Instant = Instant.now(),
         ): Outcome<DomainError, Measurement> {
-            valueProblem(value)?.let { return Outcome.Failure(it) }
-            sensorProblem(sensorId)?.let { return Outcome.Failure(it) }
-            operatorProblem(operator)?.let { return Outcome.Failure(it) }
-
-            // §4 says duplicates are collapsed rather than rejected, and a set keeps the order of first
+            // §4 says duplicates are collapsed rather than rejected, and `distinct()` keeps the order of first
             // appearance, so `run1,batch2,run1` becomes `run1,batch2` and the client's echo still matches.
             val collapsed = tags.distinct()
-            tagProblem(collapsed)?.let { return Outcome.Failure(it) }
-
             val stamp = recordedAt ?: now
-            timeProblem(stamp, now)?.let { return Outcome.Failure(it) }
+
+            // One chain rather than five early returns: the first rule the caller broke is the one worth
+            // naming, and `?:` says "the first problem, if any" without five statements whose order a later
+            // edit could quietly change.
+            val problem = valueProblem(value)
+                ?: sensorProblem(sensorId)
+                ?: operatorProblem(operator)
+                ?: tagProblem(collapsed)
+                ?: timeProblem(stamp, now)
+            if (problem != null) {
+                return Outcome.Failure(problem)
+            }
 
             return Outcome.Success(
                 Measurement(

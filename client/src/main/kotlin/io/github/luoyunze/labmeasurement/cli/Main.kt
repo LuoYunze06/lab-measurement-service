@@ -41,7 +41,7 @@ internal fun execute(tokens: List<String>): Int {
     }
 }
 
-private val HELP_FLAG = "--help"
+private const val HELP_FLAG = "--help"
 
 private val NAME = OptionSpec("name", "text", "experiment name, 1-120 characters", required = true)
 private val DESC = OptionSpec("desc", "text", "free text, up to 500 characters")

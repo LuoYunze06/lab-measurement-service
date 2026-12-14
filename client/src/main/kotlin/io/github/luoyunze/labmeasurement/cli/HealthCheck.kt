@@ -26,6 +26,11 @@ import kotlinx.serialization.json.contentOrNull
  */
 class HealthCheck(private val base: String) {
 
+    @Suppress("TooGenericExceptionCaught")
+    // Catching broadly is the point of this function: a refused connection, a timeout, a DNS failure and
+    // a body that is not JSON are one failure to the caller, and the contract gives them one message.
+    // Enumerating exception types here would be a list that grows every time a transport invents a new way
+    // to fail.
     fun version(): String = runBlocking {
         val client = HttpClient(CIO) {
             install(HttpTimeout) {
@@ -44,7 +49,7 @@ class HealthCheck(private val base: String) {
             }
         } catch (alreadyReported: Failure) {
             throw alreadyReported
-        } catch (anything: Exception) {
+        } catch (expected: Exception) {
             // Connection refused, timeout, DNS failure, a body that is not JSON: from the caller's
             // point of view these are one thing, and §4 gives them one message.
             throw Failure.Unreachable(base)
