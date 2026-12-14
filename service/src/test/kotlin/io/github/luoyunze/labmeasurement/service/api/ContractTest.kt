@@ -338,6 +338,32 @@ class ContractTest {
     }
 
     @Test
+    fun `the experiment filter isolates one experiment from another`() = api {
+        val first = createExperiment("Tensile")
+        val second = createExperiment("Compliance")
+        recordMeasurement(first.id, 1.0, "2026-12-13T09:00:01Z")
+        recordMeasurement(second.id, 2.0, "2026-12-13T09:00:02Z")
+
+        val isolated = listReadings("experimentId=${first.id}")
+
+        assertEquals(listOf(1.0), isolated.map { it.value })
+        assertEquals(listOf(first.id), isolated.map { it.experimentId })
+    }
+
+    @Test
+    fun `an experimentId that is not a UUID is an empty list rather than a 404`() = api {
+        val experiment = createExperiment("Tensile")
+        recordMeasurement(experiment.id, 1.0)
+
+        val answer = get("/measurements?experimentId=not-a-uuid")
+
+        // §5.5 makes the id a filter, not a lookup: a filter that cannot match answers an empty list, and a
+        // 404 here would be the same mistake as a 404 for a well-formed id that happens to have no readings.
+        assertEquals(HttpStatusCode.OK, answer.status)
+        assertEquals(emptyList<MeasurementDto>(), ApiJson.decodeFromString<List<MeasurementDto>>(answer.body))
+    }
+
+    @Test
     fun `the tag filter finds the reading that carries it`() = api {
         val experiment = createExperiment("Tensile")
         recordMeasurement(experiment.id, 1.0, tags = """["run1"]""")
