@@ -31,6 +31,7 @@ import io.ktor.server.application.log
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -81,6 +82,16 @@ class ApiServer(private val database: Database) {
             }
 
             get("/health") { call.respond(HealthResponse(version = SERVICE_VERSION)) }
+
+            // §3 says every failure returns that object, and Ktor's own 404 has an empty body. A reviewer
+            // asked whether the sentence means the eight endpoints or the whole server; this answers "the
+            // whole server", because a client parsing one error shape should not need a second branch for a
+            // typo in a path. Registered last: the routing tree prefers the specific routes above it.
+            route("{...}") {
+                handle {
+                    throw RequestProblem.notFound("no endpoint ${call.request.httpMethod.value} ${call.request.path()}")
+                }
+            }
         }
     }
 
@@ -98,7 +109,7 @@ class ApiServer(private val database: Database) {
     /** §5.3. `201` with the stored reading; an unknown experiment is a 404, not a 400 (§3). */
     private suspend fun recordOne(call: ApplicationCall) {
         val request = call.receive<CreateMeasurementRequest>()
-        val reading = when (val outcome = request.toMeasurement(experiments)) {
+        val reading = when (val outcome = request.toMeasurement(experimentExists = { experiments.contains(it) })) {
             is Outcome.Success -> outcome.value
             is Outcome.Failure -> throw RequestProblem.of(outcome.error)
         }
@@ -112,6 +123,9 @@ class ApiServer(private val database: Database) {
      * The accepted readings go in through one transaction (§5.4's "the valid ones are stored"), and the
      * rejected ones come back in input order with their index — not their id, because a rejected reading
      * never got one.
+     *
+     * The experiment lookup is memoised per request: a batch names one or two experiments a thousand times,
+     * and asking the database a thousand times is the difference this PR's review was about.
      */
     private suspend fun recordBatch(call: ApplicationCall) {
         val request = call.receive<BatchRequest>()
@@ -123,11 +137,14 @@ class ApiServer(private val database: Database) {
         }
 
         val now = java.time.Instant.now()
+        val known = mutableMapOf<String, Boolean>()
+        val experimentExists: (String) -> Boolean = { id -> known.getOrPut(id) { experiments.contains(id) } }
+
         val accepted = mutableListOf<Measurement>()
         val rejected = mutableListOf<BatchResultDto>()
 
         request.measurements.forEachIndexed { index, item ->
-            when (val outcome = item.toMeasurement(experiments, now)) {
+            when (val outcome = item.toMeasurement(experimentExists, now)) {
                 is Outcome.Success -> accepted += outcome.value
                 is Outcome.Failure -> rejected += BatchResultDto(
                     index = index,

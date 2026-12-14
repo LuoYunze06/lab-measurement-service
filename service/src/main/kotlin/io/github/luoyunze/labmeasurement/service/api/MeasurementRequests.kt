@@ -21,12 +21,17 @@ internal const val MAX_BATCH: Int = 1_000
  * experiment *and* `value: 2000000` made two mistakes; naming the value first is the more useful answer,
  * and it is also the one a test can produce without setting up an experiment at all.
  *
- * Shared by `POST /measurements` and `POST /measurements/batch` on purpose: a single reading and an item of
- * a batch are the same request, and if they were validated by two functions they would disagree within a
- * week — §5.4's whole point is that a batch is the single write, repeated.
+ * Existence arrives as a predicate rather than as the repository, and that is a review finding. Taking the
+ * repository meant one `withConnection` per reading — a thousand-item batch opened a thousand connections to
+ * ask the same question about the same experiment. A predicate lets the caller answer it once per distinct
+ * id, which is what [io.github.luoyunze.labmeasurement.service.api.ApiServer] now does.
+ *
+ * Shared by `POST /measurements` and by each item of a batch on purpose: a single reading and an item of a
+ * batch are the same request, and if two functions validated them they would disagree within a week — §5.4's
+ * whole point is that a batch is the single write, repeated.
  */
 internal fun CreateMeasurementRequest.toMeasurement(
-    experiments: ExperimentRepository,
+    experimentExists: (String) -> Boolean,
     now: Instant = Instant.now(),
 ): Outcome<DomainError, Measurement> {
     val reading = value ?: return Outcome.Failure(DomainError.Validation("value", "value is required"))
@@ -53,7 +58,7 @@ internal fun CreateMeasurementRequest.toMeasurement(
     return when (created) {
         is Outcome.Failure -> created
         is Outcome.Success ->
-            if (experiments.contains(experimentRef)) {
+            if (experimentExists(experimentRef)) {
                 created
             } else {
                 Outcome.Failure(DomainError.NotFound("no experiment $experimentRef"))

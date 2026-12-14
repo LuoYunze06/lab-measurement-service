@@ -63,8 +63,15 @@ class Database(val url: String) {
         const val USER: String = "sa"
         const val PASSWORD: String = ""
 
-        /** docs/api.md runtime location; `runtime/` is in .gitignore so the database never reaches git. */
-        const val RUNTIME_URL: String = "jdbc:h2:file:./runtime/lab"
+        /**
+         * docs/api.md runtime location; `runtime/` is in .gitignore so the database never reaches git.
+         *
+         * `DB_CLOSE_DELAY=-1` keeps the database open after the last connection closes. Without it H2 shuts
+         * the file database down when the last connection goes, and because every repository call opens and
+         * closes its own connection, that meant a shutdown and a recovery per request — a review finding,
+         * and the reason a thousand-row batch took seconds instead of milliseconds.
+         */
+        const val RUNTIME_URL: String = "jdbc:h2:file:./runtime/lab;DB_CLOSE_DELAY=-1"
 
         /**
          * A named in-memory database for tests. `DB_CLOSE_DELAY=-1` keeps it alive after the last
