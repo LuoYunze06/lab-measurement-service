@@ -165,3 +165,70 @@ only the branch run.
 - 49 tests: 36 in `domain`, 13 in `service`
 - Issues #1–#6 closed, #7–#16 open; board cards for #1–#6 in Done
 - Review rotation held for every merge: B → C, C → A, A → B
+
+### Day 3 — eight endpoints, detekt in the gate, and the contract asserted
+
+Three branches, three reviews, and one thing nobody planned for: the day started by discovering that the
+plan for #7 was already out of date.
+
+**#7 had to be rewritten before it could be done.** The issue had been written on Day 1, when the plan was
+three in-memory indexes (`TreeMap<Instant, List<MeasurementId>>` walked with `subMap`). Day 2 put the same
+three indexes into H2 (`idx_measurement_time`, `idx_measurement_exp`, `idx_tag`), so building the memory
+versions would have meant two indexes answering one question and disagreeing eventually. A rewrote the issue
+body first — why there will not be a second set, and what the scope now is: eight endpoints over the SQL
+indexes — and then implemented it. Rewriting an issue before working on it is cheap; rewriting the code is
+not.
+
+- **A (#26, merged `2da35cc`)** — `Application.kt`, `ApiServer.kt`, `RequestProblem.kt`,
+  `MeasurementRequests.kt`. Eight routes, one `ApiJson` for requests and responses, `StatusPages` as the
+  single exit for every failure, and a tailcard route so a typo in a path answers §3's error object instead
+  of Ktor's empty 404.
+- **C (#27, #28, merged `07bb202`)** — detekt, with the aggregate task given a classpath (see below).
+- **B (#29, merged `5b80b37`)** — 41 contract tests through `testApplication`, one database per test.
+
+**Three bugs that only running the service found.** #7's acceptance was "the eight endpoints answer as
+`docs/api.md` says", and the only way to believe that is to start it and call it:
+
+1. `POST /experiments` answered `201` with the stored body and had never inserted anything — the handler
+   built the experiment, responded, and dropped it. Two `GET /experiments` returning `[]` found it.
+2. `DELETE /measurements/nope` answered `500`: the id went straight into `UUID.fromString`.
+3. a 1000-item batch opened 1001 database connections, one per item plus the insert, because `insertAll` was
+   a loop of `insert`s and each insert validated against the experiment table on its own connection.
+
+The first two were A's, in #26 (fixed in `cbaaca2`: the `experimentExists` predicate is now passed in and
+memoised per request, `DB_CLOSE_DELAY=-1` is on the runtime URL so the pool is not reopened per request, and
+a non-UUID id is a 404 before it reaches the parser). The batch of 1000 went from seconds to **109 ms**.
+
+**The detekt finding that mattered was not a detekt finding.** The plugin was applied and `./gradlew detekt`
+was green, while `detektMain` reported `UseOrEmpty` and `UseIsNullOrEmpty` in the same tree. The cause:
+the aggregate `detekt` task has no classpath, so every type-resolution rule was silently skipped — the gate
+looked like a gate and checked half of what it claimed. C fixed it by giving the aggregate task
+`setSource(main + test)` and `classpath.setFrom(compileClasspath, testCompileClasspath)`, and `check` depends
+on that one task only, so the two commands cannot disagree again. First honest run: 22 issues, five of them
+in `client`. All 22 were dealt with rather than suppressed wholesale — `Measurement.create`'s five early
+returns became one `?:` chain, three long lines were wrapped, two `bind` helpers got a
+`@Suppress("MagicNumber")` with the reason (JDBC parameter positions) and two `catch` blocks got
+`@Suppress("TooGenericExceptionCaught")` with theirs. The gate was then checked in both directions: a
+deliberate `FunctionOnlyReturningConstant` and a deliberate `MagicNumber` each failed `:service:detekt`, and
+removing them restored green. A gate nobody has seen fail is a gate nobody knows is connected.
+
+**B's contract suite asserts the three things that would otherwise rot silently.**
+
+- the stats test uses 1, 2, 3 and asserts `sqrt(2/3)` — the sample formula answers `1.0` and fails, which is
+  the only assertion that separates `STDDEV_POP` from `STDDEV_SAMP`;
+- the partial-batch test checks the surviving row through `/experiments/{id}/stats` rather than through the
+  batch response, because a response saying `accepted: 1` costs nothing if the insert was rolled back;
+- the non-UUID id tests assert `404` and not `400`, and `?experimentId=not-a-uuid` asserts `200` with `[]`.
+
+That last one is A's review doing its job: §5.5 lists five filters and B had tested four. The missing one was
+`experimentId`, which is the filter the CLI leans on hardest and the one with a documented trap — a
+non-UUID id filters to nothing rather than 404. Added in `0021742` with the status asserted before the body.
+
+**State at the end of Day 3**
+
+- `main` = `5b80b37`, one branch, no open pull requests
+- `quality-gate` green on `main`; branch protection unchanged, required status checks still unset — that is #11
+- 90 tests: 36 `domain`, 13 `service` repository, 41 contract
+- Issues #1–#8 and #27 closed; #9–#16 open
+- Review rotation held: C → A on #26, B → C on #28, A → B on #29
+- detekt: `maxIssues: 0`, aggregate task with a classpath, `check` depends on it
