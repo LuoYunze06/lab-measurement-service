@@ -11,8 +11,15 @@ directly, including by the repository owner.
 | Feature | `feature/<topic>-<initial>` | one day, deleted after merge |
 | Fix | `fix/<topic>-<initial>` | until merged, deleted after merge |
 | Docs | `docs/<topic>-<initial>` | until merged, deleted after merge |
+| Test | `test/<topic>-<initial>` | until merged, deleted after merge |
+| Chore | `chore/<topic>-<initial>` | until merged, deleted after merge |
 
-One branch per day per person. A branch that lives for a week becomes a branch nobody can review.
+One branch per piece of work, deleted when it merges. A branch that lives for a week becomes a
+branch nobody can review. "One per day" is the intent, not the record: Day 2 had C open three
+(#20, #24, #25) because the record and the test count were separate pieces of work, and the
+Lifetime column is the rule that actually held.
+`test/` and `chore/` were added on Day 3: a branch that is only tests or only build configuration
+does not fit "feature", and pretending it does makes the history harder to read, not easier.
 
 ## Rules on `main`
 
@@ -22,16 +29,21 @@ One branch per day per person. A branch that lives for a week becomes a branch n
 | Approving reviews | 1 |
 | Dismiss stale approvals on new commits | yes |
 | Require conversation resolution | yes |
-| Require status checks | `quality-gate`, added on Day 5 |
+| Require status checks | `quality-gate` — **still unset**, that is Day 5 |
 | Include administrators | yes |
 | Allow force push / deletion | no |
+
+The pipeline exists and is green; the rule that *requires* it is deliberately left until Day 5,
+because a required check can only be selected after it has run once, and because making it required
+is a change worth doing in front of the evidence rather than in advance of it.
 
 ## Review rotation
 
 With three members, one approval is the requirement, but the reviewer rotates so that every member
-leaves approving reviews in the history:
-The cycle runs C → A → B → C: each member reviews one pull request a day, and no pull request is
-reviewed by the person who wrote it.
+leaves approving reviews in the history. The cycle runs C → A → B → C: no pull request is reviewed
+by the person who wrote it, and the cycle holds **for every pull request**, not once a day — Day 2
+had B review three, Day 1 had C review two. Thirteen merges, thirteen approvals from somebody other
+than the author.
 
 - a pull request opened by A is reviewed by C
 - one opened by B is reviewed by A
@@ -43,7 +55,9 @@ the comment says what could go wrong or what is missing.
 ## Merge
 
 Merge commit, not squash: the history has to show both the work and the point where it joined
-`main`. The branch is deleted after the merge.
+`main`. The branch is deleted after the merge. The run on `main` after the merge is checked, not
+only the run on the branch — Day 2 produced a red `main` from a green pull request, and the reason
+is in `PROJECT_RECORD.md`.
 
 ## Branches used
 
@@ -51,5 +65,23 @@ Filled in as the work lands, so the table can be read against `git log --first-p
 
 | Branch | PR | Day | What it did | Merge commit |
 |---|---|---|---|---|
-| — | — | — | bootstrap commit (no branch): repository init | `1ff11ef` |
-| scaffold-workflow | — | 1 | ignore rules, README, this model, the record | (direct, before protection) |
+| — | — | 1 | bootstrap: repository init | `1ff11ef` |
+| scaffold-workflow | — | 1 | ignore rules, README, this model, the record | `f1977b5` (direct, before protection) |
+| docs/team-members-c | #17 | 1 | name the team, why Write, the eighth endpoint, the board as built, review rotation | `088584e` |
+| feature/cli-contract-b | #18 | 1 | `docs/cli.md`: nine commands, exit codes, degradation | `53af6b0` |
+| feature/api-contract-a | #19 | 1 | `docs/api.md`: eight endpoints, one error shape, validation table | `68f14ca` |
+| feature/build-baseline-c | #20 | 2 | three modules, one toolchain, `quality-gate` | `12073c7` |
+| feature/cli-skeleton-b | #21 | 2 | parser, `help`, `health`, eight data commands registered | `0b28131` |
+| feature/domain-model-a | #22 | 2 | domain model, DTOs, schema with three indexes, two repositories | `1b60ec6` |
+| fix/tag-order-test-a | #23 | 2 | the tag-filter test that turned on UUID ordering — red `main` | `4b1a1e2` |
+| docs/day2-record-c | #24 | 2 | Day 2 in the record, including the red `main` | `d0224df` |
+| docs/test-count-c | #25 | 2 | corrected the Day 2 test count to 49 | `be19854` |
+| feature/http-api-a | #26 | 3 | the eight endpoints over the H2 repositories | `2da35cc` |
+| chore/detekt-gate-c | #28 | 3 | detekt in `check`, with a classpath so type-resolution rules run | `07bb202` |
+| test/contract-suite-b | #29 | 3 | 41 contract tests through `testApplication` | `5b80b37` |
+| docs/day3-record-c | #30 | 3 | Day 3 in the record | `9124d2e` |
+
+Two rows deserve a note. `fix/tag-order-test-a` is the only branch that exists because `main` went
+red: the fix is test-only, and it is recorded rather than hidden. `test/contract-suite-b` is the
+only branch where the pull request was changed after review — A asked for the missing `experimentId`
+filter test, B added it in `0021742`, and the approval came after that commit.
