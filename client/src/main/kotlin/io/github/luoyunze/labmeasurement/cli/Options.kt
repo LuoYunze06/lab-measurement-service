@@ -43,7 +43,7 @@ class Options private constructor(private val values: Map<String, String>) {
                     reject(values, allowed, name)
                     val value = tokens.getOrNull(index + 1)
                     // A following token that starts a new option means this one was left empty.
-                    if (value == null || value.isEmpty() || value.startsWith("--")) {
+                    if (value.isNullOrEmpty() || value.startsWith("--")) {
                         throw Failure.Usage("--$name needs a value")
                     }
                     values[name] = value

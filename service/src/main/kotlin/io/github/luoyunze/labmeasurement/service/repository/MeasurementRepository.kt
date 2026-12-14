@@ -171,9 +171,12 @@ class MeasurementRepository(private val database: Database) {
                 }
             }
         }
-        return readings.map { reading -> reading.copy(tags = tags[reading.id.value] ?: emptyList()) }
+        return readings.map { reading -> reading.copy(tags = tags[reading.id.value].orEmpty()) }
     }
 
+    // JDBC parameter positions, in the order INSERT lists its columns — the same reasoning as the experiment
+    // bind above: seven constants that only make sense read together.
+    @Suppress("MagicNumber")
     private fun PreparedStatement.bind(measurement: Measurement) {
         setObject(1, UUID.fromString(measurement.id.value))
         setObject(2, UUID.fromString(measurement.experimentId.value))
@@ -205,7 +208,8 @@ class MeasurementRepository(private val database: Database) {
         const val DEFAULT_LIMIT: Int = 100
 
         private const val SELECT_PREFIX =
-            "SELECT id, experiment_id, recorded_at, reading_value, unit, sensor_id, measured_by FROM measurement WHERE 1 = 1"
+            "SELECT id, experiment_id, recorded_at, reading_value, unit, sensor_id, measured_by " +
+                "FROM measurement WHERE 1 = 1"
         private const val AND_EXPERIMENT = " AND experiment_id = ?"
         private const val AND_FROM = " AND recorded_at >= ?"
         private const val AND_TO = " AND recorded_at < ?"
@@ -219,7 +223,8 @@ class MeasurementRepository(private val database: Database) {
         private const val INSERT_TAG =
             "INSERT INTO measurement_tag (measurement_id, tag) VALUES (?, ?)"
         private const val SELECT_BY_ID =
-            "SELECT id, experiment_id, recorded_at, reading_value, unit, sensor_id, measured_by FROM measurement WHERE id = ?"
+            "SELECT id, experiment_id, recorded_at, reading_value, unit, sensor_id, measured_by " +
+                "FROM measurement WHERE id = ?"
         private const val SELECT_TAGS =
             "SELECT tag FROM measurement_tag WHERE measurement_id = ? ORDER BY tag"
         private const val DELETE = "DELETE FROM measurement WHERE id = ?"

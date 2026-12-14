@@ -12,7 +12,8 @@ class ExperimentValidationTest {
 
     private fun rejected(outcome: Outcome<DomainError, Experiment>, field: String, message: String) {
         val failure = outcome as? Outcome.Failure ?: error("expected a rejection, got $outcome")
-        val error = failure.error as? DomainError.Validation ?: error("expected a validation error, got ${failure.error}")
+        val error = failure.error as? DomainError.Validation
+            ?: error("expected a validation error, got ${failure.error}")
         assertEquals(field, error.field)
         assertEquals(message, error.message)
     }

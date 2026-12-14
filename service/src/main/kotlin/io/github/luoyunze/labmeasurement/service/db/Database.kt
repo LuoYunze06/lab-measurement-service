@@ -45,6 +45,7 @@ class Database(val url: String) {
      * Autocommit is restored on the way out even if the rollback itself fails, because a connection that
      * leaves this method with autocommit off would silently hold a transaction open.
      */
+    @Suppress("TooGenericExceptionCaught")
     fun <T> transaction(block: (Connection) -> T): T = withConnection { connection ->
         connection.autoCommit = false
         try {

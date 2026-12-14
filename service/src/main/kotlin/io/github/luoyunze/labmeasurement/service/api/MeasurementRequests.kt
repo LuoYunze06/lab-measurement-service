@@ -87,6 +87,6 @@ internal fun ExperimentRepository.contains(rawId: String): Boolean {
 internal fun parseUuid(raw: String): UUID? =
     try {
         UUID.fromString(raw)
-    } catch (failure: IllegalArgumentException) {
+    } catch (expected: IllegalArgumentException) {
         null
     }
