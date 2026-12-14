@@ -14,7 +14,10 @@ directly, including by the repository owner.
 | Test | `test/<topic>-<initial>` | until merged, deleted after merge |
 | Chore | `chore/<topic>-<initial>` | until merged, deleted after merge |
 
-One branch per day per person. A branch that lives for a week becomes a branch nobody can review.
+One branch per piece of work, deleted when it merges. A branch that lives for a week becomes a
+branch nobody can review. "One per day" is the intent, not the record: Day 2 had C open three
+(#20, #24, #25) because the record and the test count were separate pieces of work, and the
+Lifetime column is the rule that actually held.
 `test/` and `chore/` were added on Day 3: a branch that is only tests or only build configuration
 does not fit "feature", and pretending it does makes the history harder to read, not easier.
 
@@ -37,8 +40,10 @@ is a change worth doing in front of the evidence rather than in advance of it.
 ## Review rotation
 
 With three members, one approval is the requirement, but the reviewer rotates so that every member
-leaves approving reviews in the history. The cycle runs C → A → B → C: each member reviews one pull
-request a day, and no pull request is reviewed by the person who wrote it.
+leaves approving reviews in the history. The cycle runs C → A → B → C: no pull request is reviewed
+by the person who wrote it, and the cycle holds **for every pull request**, not once a day — Day 2
+had B review three, Day 1 had C review two. Thirteen merges, thirteen approvals from somebody other
+than the author.
 
 - a pull request opened by A is reviewed by C
 - one opened by B is reviewed by A

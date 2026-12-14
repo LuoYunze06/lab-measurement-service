@@ -60,6 +60,9 @@ curl localhost:8080/health            # {"status":"ok","version":"1.0.0"}
 ./gradlew :client:run --args="health" # ok 1.0.0
 ```
 
+The port is fixed at 8080 today; Day 4 makes it overridable with `PORT`, which is what lets the
+integration tests start a server without fighting over one.
+
 The service keeps its H2 file under `runtime/`, which is ignored by git; deleting that directory is
 how you start from an empty database.
 
