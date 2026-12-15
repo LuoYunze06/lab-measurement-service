@@ -136,6 +136,11 @@ One line per reading, columns in this order, separated by two spaces:
 `<sensor>` prints `-` when absent, `<tags>` prints comma separated or `-` when absent. The value is
 printed as the service returned it, without padding or rounding.
 
+Tags are printed in the order the service returns them, which is lexicographic — `run1,batch2` comes
+back as `batch2,run1` because the service keeps tags in a set. The contract fixes which tags a reading
+carries, not the order they come back in, and the integration test compares them as a set so that a
+future change of storage does not fail a test about display. (Found by the Day 4 integration test.)
+
 ```
 $ client list --experiment 3f9a1c2e-8b47-4d19-9a55-0c6b1f2d7e44 --from 2026-12-13T09:00:00Z --limit 2
 d0a4e2b7-5c16-4f83-8e2a-91b7c4d5f603  2026-12-13T09:15:00Z  12.5 CELSIUS  t1  run1,batch2
