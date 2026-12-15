@@ -290,13 +290,40 @@ so the old message claiming "no `measurements` array" was describing a distincti
 now says "no readings", which is true of both. And an item that is `{}` stays a reading: §7 gives the client no
 vote on whether a reading is valid, and a client that guessed would be a second copy of the validation rules.
 
+**A benchmark that measured nothing is the reason to trust the one that measured something.** `benchmark/`
+is a module with no dependants and no place in any distribution: plain JDBC against a real H2 file database, its
+own copy of `schema.sql` so the three indexes can be dropped and the same query re-run. Three scenarios:
+1,000 inserts one statement per transaction against 1,000 in one transaction, a 24-hour range query over one
+experiment with and without the indexes, and the aggregate over 10,000 readings split across two experiments.
+
+It lied three times before it was honest, and all three were bugs in the harness rather than in the schema:
+
+- it reported whole milliseconds, so at this size every figure printed `0 ms`;
+- it took the best of three runs for the insert scenarios as well, inserting 3,000 rows under a label that said
+  1,000 and leaving 14,000 rows for the range query to scan afterwards. Writes run once; reads take the best of
+  three, and the two helpers say why;
+- the top-up that fills the table began at minute 2,000 when the two insert scenarios had only reached minute
+  999, leaving a thousand-minute hole in the middle of the window. C's review of #36 caught it, from the one
+  line of the comment that claimed 1,440 rows while the output said 1,000.
+
+Then the index: **0.063 ms with, 0.064 ms without.** A difference of one hundredth of a millisecond, moving in
+both directions across runs, with one run reporting the index 3.6x *slower*. Ten thousand readings fit in the
+page cache, so a range query never reaches the index to be helped by it; that is a property of the size, not of
+the index, and it is exactly what a benchmark that could not print a null result would have hidden. The insert
+comparison does clear the noise, at 2.9x to 3.6x across runs, and Day 6 either raises the row count until the index effect does too,
+or quotes the transaction figure. The number that goes into the final report is whatever the release commit
+prints.
+
 **State at the end of Day 4**
 
-- `main` after this record's merge; the day's four merges are #32 (`e30724d`), #33 (`a0aa978`), #34 (`8d9bca4`)
-  and this one
+- `main` after this record's merge; the day's six merges are #32 (`e30724d`), #33 (`a0aa978`), #34 (`8d9bca4`),
+  #35, the benchmark scaffold #36 and this one (#37)
 - 164 tests: 36 `domain`, 59 `service` (13 repository, 41 contract, 5 port), 58 `client`, 11 `e2e`
+- five modules: `domain`, `service`, `client`, `e2e`, `benchmark`
 - merged coverage **89.3% lines / 79.5% branches**, generated serializers excluded; the blocking threshold is
   still unset — that is Day 5, and #10 stays open until it lands
-- review rotation held: C → A on #32, A → B on #33 and #34, B → C on this one
-- 18 merges, 18 approvals from somebody other than the author
+- review rotation held: C → A on #32 and #36, A → B on #33 and #34, B → C on this one
+- 20 merges, 20 approvals from somebody other than the author
 - `PORT` overrides the service port; the default is still 8080
+- the benchmark prints a null result for the index and a 2.9x-3.6x one for the transaction; neither is written
+  a document by hand
