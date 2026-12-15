@@ -42,7 +42,7 @@ is a change worth doing in front of the evidence rather than in advance of it.
 With three members, one approval is the requirement, but the reviewer rotates so that every member
 leaves approving reviews in the history. The cycle runs C → A → B → C: no pull request is reviewed
 by the person who wrote it, and the cycle holds **for every pull request**, not once a day — Day 2
-had B review three, Day 1 had C review two. Eighteen merges, eighteen approvals from somebody other
+had B review three, Day 1 had C review two. Twenty merges, twenty approvals from somebody other
 than the author.
 
 - a pull request opened by A is reviewed by C
@@ -80,8 +80,21 @@ Filled in as the work lands, so the table can be read against `git log --first-p
 | chore/detekt-gate-c | #28 | 3 | detekt in `check`, with a classpath so type-resolution rules run | `07bb202` |
 | test/contract-suite-b | #29 | 3 | 41 contract tests through `testApplication` | `5b80b37` |
 | docs/day3-record-c | #30 | 3 | Day 3 in the record | `9124d2e` |
+| docs/readme-branching-c | #31 | 3 | the README and this table brought up to date | `0a9823a` |
+| feature/port-from-environment-a | #32 | 4 | `PORT` from the environment, five cases tested | `e30724d` |
+| feature/cli-commands-b | #33 | 4 | all nine commands implemented, `e2e` module added | `a0aa978` |
+| test/client-refusals-b | #34 | 4 | 21 tests for `--file` and for both spellings of an option | `8d9bca4` |
+| chore/coverage-report-c | #35 | 4 | one merged coverage report, generated serializers excluded | `2d2a230` |
+| feature/benchmark-scaffold-a | #36 | 4 | benchmark module: three scenarios, a null result for the index | `39436cc` |
 
 Two rows deserve a note. `fix/tag-order-test-a` is the only branch that exists because `main` went
 red: the fix is test-only, and it is recorded rather than hidden. `test/contract-suite-b` is the
 only branch where the pull request was changed after review — A asked for the missing `experimentId`
 filter test, B added it in `0021742`, and the approval came after that commit.
+
+`feature/benchmark-scaffold-a` is the second. C's review of #36 found that the top-up began at minute
+2,000 when the writes had only reached minute 999, so the 24-hour window scanned a series with a
+thousand-minute hole in it while the comment claimed 1,440 rows; the same review found a second copy
+of the DDL that nothing read. Both were fixed in `faabee1` and the approval came after that commit.
+The rotation is what made it visible: the person who wrote the harness was the least likely to notice
+that its own output contradicted its own comment.

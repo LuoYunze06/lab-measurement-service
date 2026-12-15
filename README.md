@@ -9,8 +9,9 @@ blocks a bad change, and a release somebody else could deploy. The domain is kep
 
 **Status: Day 4 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
 domain module, a working CLI with all nine commands, and 164 tests; `quality-gate` runs build, tests
-and detekt on every pull request. The coverage threshold that blocks a merge is Day 5's work, the
-release is Day 6's.
+and detekt on every pull request. A `benchmark` module measures the schema rather than asserting it,
+and on its first honest run it measured nothing — see [Benchmark](#benchmark). The coverage
+threshold that blocks a merge is Day 5's work, the release is Day 6's.
 
 ## Team
 
@@ -32,6 +33,7 @@ and **B is Chen Liyi**.
 | `service/` | Ktor service: eight routes, `StatusPages`, plain JDBC over H2, three query indexes |
 | `client/` | The command-line client: nine commands, the four exit codes, the degradation rule |
 | `e2e/` | Tests only: starts the installed service and drives the real client against it |
+| `benchmark/` | Measurement only: times the same queries with the indexes and without them |
 | `docs/api.md` | The contract the service implements and the contract tests assert against |
 | `docs/cli.md` | Commands, options, output format, exit codes |
 | `config/detekt/` | The analysis configuration, `maxIssues: 0` |
@@ -72,6 +74,33 @@ development address is still the truth.
 
 The service keeps its H2 file under `runtime/`, which is ignored by git; deleting that directory is
 how you start from an empty database.
+
+## Benchmark
+
+`benchmark/` answers a question the service's own tests cannot: are the three query indexes worth
+what they cost on insert? It talks to a real H2 file database over plain JDBC — a file, not an
+in-memory database, because an in-memory H2 answers a range scan without filling the page cache a
+file database has to fill, and that difference is larger than the one being measured — and it
+carries its own copy of `schema.sql` so the indexes can be dropped and the same queries run again.
+
+```bash
+./gradlew :benchmark:run
+```
+
+Three scenarios, timed separately: 1,000 inserts with one statement per transaction against 1,000 in
+one transaction; a 24-hour range query over one experiment with the indexes and without them; the
+per-experiment aggregate over 10,000 readings split across two experiments. Nothing depends on the
+module, it is in no distribution, and `build` does not run it.
+
+The first result is a **null result**, and it is the one worth keeping. At 1,220 rows in a day
+window the indexed and unindexed queries read 0.063 ms and 0.064 ms, and across runs the difference
+moves in both directions — one run had the index 3.6x *slower*. Ten thousand rows fit in the page
+cache, so the scan never reaches the index to be helped by it. The insert comparison does clear the
+noise: one transaction is between 2.9x and 3.6x faster than one statement per row, across runs.
+
+Day 6 either raises the row count until the index effect clears the noise, or quotes the transaction
+figure. Whatever the release commit prints is what gets quoted; no number in this repository is
+copied out of a terminal by hand.
 
 ## How changes reach `main`
 
