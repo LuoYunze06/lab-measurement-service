@@ -42,7 +42,7 @@ is a change worth doing in front of the evidence rather than in advance of it.
 With three members, one approval is the requirement, but the reviewer rotates so that every member
 leaves approving reviews in the history. The cycle runs C → A → B → C: no pull request is reviewed
 by the person who wrote it, and the cycle holds **for every pull request**, not once a day — Day 2
-had B review three, Day 1 had C review two. Thirteen merges, thirteen approvals from somebody other
+had B review three, Day 1 had C review two. Eighteen merges, eighteen approvals from somebody other
 than the author.
 
 - a pull request opened by A is reviewed by C

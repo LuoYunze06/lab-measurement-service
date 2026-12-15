@@ -7,10 +7,10 @@ the API.
 The graded subject is the team process around the code: review before merge, a pipeline that
 blocks a bad change, and a release somebody else could deploy. The domain is kept small on purpose.
 
-**Status: Day 3 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
-domain module, the CLI skeleton and 90 tests; `quality-gate` runs build, tests and detekt on every
-pull request. The CLI's data commands and the coverage threshold are Day 4's work, the release is
-Day 6's.
+**Status: Day 4 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
+domain module, a working CLI with all nine commands, and 164 tests; `quality-gate` runs build, tests
+and detekt on every pull request. The coverage threshold that blocks a merge is Day 5's work, the
+release is Day 6's.
 
 ## Team
 
@@ -30,7 +30,8 @@ and **B is Chen Liyi**.
 |---|---|
 | `domain/` | Immutable models, validation as `Outcome`, the DTOs both halves share |
 | `service/` | Ktor service: eight routes, `StatusPages`, plain JDBC over H2, three query indexes |
-| `client/` | The command-line client; `help` and `health` work, the data commands arrive on Day 4 |
+| `client/` | The command-line client: nine commands, the four exit codes, the degradation rule |
+| `e2e/` | Tests only: starts the installed service and drives the real client against it |
 | `docs/api.md` | The contract the service implements and the contract tests assert against |
 | `docs/cli.md` | Commands, options, output format, exit codes |
 | `config/detekt/` | The analysis configuration, `maxIssues: 0` |
@@ -44,24 +45,30 @@ result.
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17      # Windows: $env:JAVA_HOME="C:\path\to\jdk-17"
-./gradlew clean build                 # compiles, runs 90 tests, runs detekt
+./gradlew clean build                 # compiles, runs 164 tests, runs detekt, writes the coverage report
 ```
 
 `build` fails on a detekt finding, because `check` depends on it — the analysis is not a separate
-command somebody has to remember. Coverage is reported per module
-(`service/build/reports/jacoco/test/html/index.html`); kotlinx's generated serializers are excluded
-from the numbers, and the threshold that blocks a merge arrives on Day 4.
+command somebody has to remember. It also produces one **merged** coverage report,
+`build/reports/jacoco/jacocoMergedReport/html/index.html`, and `check` depends on that too, so the
+number exists without anybody asking for it. kotlinx's generated serializers are excluded from it:
+they are compiled code with no call site a test can reach, and including them would measure the
+library rather than the project. The threshold that fails a build arrives on Day 5 — today the report
+reports. It currently reads **89% lines, 79% branches**.
 
 ## Run it
 
 ```bash
-./gradlew :service:run                # binds 0.0.0.0:8080, schema applied on start
+./gradlew :service:run                # binds 0.0.0.0:8080 unless PORT says otherwise
+PORT=9090 ./gradlew :service:run      # Windows: $env:PORT="9090"; ./gradlew :service:run
 curl localhost:8080/health            # {"status":"ok","version":"1.0.0"}
 ./gradlew :client:run --args="health" # ok 1.0.0
 ```
 
-The port is fixed at 8080 today; Day 4 makes it overridable with `PORT`, which is what lets the
-integration tests start a server without fighting over one.
+`PORT` exists for the tests rather than for deployment: the integration tests in `e2e/` start a real
+server on a port the machine can spare, which is the difference between a suite that runs on CI and
+one that runs only on a laptop with 8080 free. The default is unchanged, so `docs/cli.md`'s
+development address is still the truth.
 
 The service keeps its H2 file under `runtime/`, which is ignored by git; deleting that directory is
 how you start from an empty database.

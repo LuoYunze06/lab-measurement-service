@@ -9,6 +9,22 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
+// The root project holds no code; it applies jacoco so the merged report task below has a type to register.
+//
+// The repository and the tool version are repeated here because `subprojects { }` does not reach the root: the
+// merged report runs at the root and resolves `org.jacoco.ant` itself. The version is the subprojects' version
+// on purpose — a report assembled by one JaCoCo from data written by another is the kind of mismatch that shows
+// up as a mysterious 0%.
+apply(plugin = "jacoco")
+
+repositories {
+    mavenCentral()
+}
+
+extensions.configure<org.gradle.testing.jacoco.plugins.JacocoPluginExtension> {
+    toolVersion = "0.8.11"
+}
+
 allprojects {
     group = "io.github.luoyunze"
     version = "1.0.0"
@@ -89,5 +105,66 @@ subprojects {
 
     tasks.named("check") {
         dependsOn(tasks.named("detekt"))
+    }
+}
+
+// ---- coverage reporting ---------------------------------------------------------------
+//
+// One merged number, not three. A per-module threshold cannot express "the project is covered": `domain`
+// has less code and more generated code than `service`, so a single threshold either passes `domain`
+// trivially or fails it always. The manual's chapter 8 sets one pair of numbers for the whole tree, and
+// this is the task that produces the tree they are measured on.
+//
+// WHERE THE REPORT IS: build/reports/jacoco/jacocoMergedReport/html/index.html
+//
+// This task reports. It does not block. `jacocoTestCoverageVerification` and the 0.75 / 0.75 gate are Day 5's
+// work, and a gate is only worth switching on once the number has been read and the number it is being
+// compared with is known to be reachable.
+
+/** The modules that ship code. `e2e` has no main source set, so it has nothing to measure. */
+val coverageModules = listOf("domain", "service", "client")
+
+/**
+ * kotlinx.serialization writes a `$serializer` object for every `@Serializable` class, plus a `$childSerializers`
+ * array, and it writes them as compiled code that no test can call.
+ *
+ * Measured before excluding them: `domain` 38% lines / 43% branches. After: 61% / 72%. The same rule on
+ * `service` changed nothing (85% / 84%) because its only serializable class is the health response. That is
+ * the whole argument for the exclusion, and it is why the number is 38% one way and 61% the other: without
+ * this line the project would be asked to cover code its authors did not write and cannot reach.
+ *
+ * The escape is `\$`: in a Kotlin string a bare `$` starts a template.
+ */
+val generatedCode = "**/*\$serializer*"
+
+/**
+ * The merged report: execution data and classes from the three modules, generated code excluded.
+ *
+ * Registered rather than eagerly configured so that `check` can depend on it without running it during
+ * configuration. Every module's `check` depends on it, so `./gradlew build` — the exact command the workflow
+ * runs — produces the report instead of leaving it to whoever remembers to ask.
+ */
+val mergedCoverage = tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("jacocoMergedReport") {
+    group = "verification"
+    description = "Merged line and branch coverage for domain, service and client, generated code excluded."
+    dependsOn(coverageModules.map { module -> project(":$module").tasks.named("test") })
+    executionData.from(
+        coverageModules.map { module -> project(":$module").layout.buildDirectory.file("jacoco/test.exec") },
+    )
+    val classes = files(
+        coverageModules.map { module -> project(":$module").layout.buildDirectory.dir("classes/kotlin/main") },
+    )
+    classDirectories.setFrom(classes.asFileTree.matching { exclude(generatedCode) })
+    sourceDirectories.setFrom(coverageModules.map { module -> project(":$module").file("src/main/kotlin") })
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(false)
+    }
+}
+
+subprojects {
+    tasks.named("check") {
+        dependsOn(mergedCoverage)
     }
 }

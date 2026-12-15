@@ -232,3 +232,71 @@ non-UUID id filters to nothing rather than 404. Added in `0021742` with the stat
 - Issues #1–#8 and #27 closed; #9–#16 open
 - Review rotation held: C → A on #26, B → C on #28, A → B on #29
 - detekt: `maxIssues: 0`, aggregate task with a classpath, `check` depends on it
+
+---
+
+## Day 4 — the client, and an instrument that immediately found something
+
+**The seam was where the bugs were, which is the argument for a module that only exists to cross it.**
+
+Everything on Day 4 could be checked from one side: the client's column layout by comparing strings, the
+endpoints by the 41 contract tests. What neither side could see is whether the client's JSON is the service's
+JSON. `e2e` starts the **installed** service distribution as a separate process on a port the machine can
+spare, then drives the real `execute` against it. Within minutes it found two things:
+
+- **tags come back lexicographic.** The service keeps them in a set; `docs/cli.md`'s example
+  (`["run1","batch2"]`) implied the order they were sent. The contract never promised an order, so the doc now
+  states what happens and the test compares as a set — otherwise a future change of storage would fail a test
+  about display.
+- **a one-digit batch index has to be padded into the same three-character column as `index 402`.** §2.4's
+  example shows 17 and 402 and says nothing about a single digit, which is exactly the case a partial batch
+  produces first.
+
+`client` still does not depend on `service`. The rule survives because the exception is a module with no
+production code: nothing can depend on `e2e`, so it cannot become a back door for shared server code.
+
+**The port became an environment variable, and the decision is the fallback.** Three lines in
+`Application.kt`: `PORT` when it holds a number in 1..65535, 8080 otherwise. Refusing to start on a typo would
+be defensible; "did not start because an environment variable had a stray space" is a worse failure than
+"started on 8080", and the port Netty prints is where the typo becomes visible. `port()` takes the environment
+as a parameter, so the five cases are covered without touching the real process environment and without
+starting Netty — a test that launched a server to learn the port would be testing the server.
+
+**Coverage became an instrument, and the first thing it measured was how much had never run.**
+
+`jacocoMergedReport` at the root merges `domain`, `service` and `client`, excludes `**/*$serializer*`, and
+every module's `check` depends on it, so `./gradlew clean build` produces the number instead of leaving it to
+whoever remembers. One merged report rather than three per-module ones: `domain` has less code and more
+generated code than `service`, and a single threshold applied per module would pass one trivially and fail the
+other always.
+
+The exclusion is measured, not asserted. Before: `domain` **38% lines / 43% branches**. After: **61% / 72%**.
+The same rule changed nothing in `service` (85% / 84%) because its only serializable class is the health
+response. The generated `$serializer` objects are compiled code with no call site a test can reach; including
+them measures the library, not the project.
+
+First merged printout: **86.3% lines / 73.3% branches.**
+
+**73.3% was 1.7 points short of the number Day 5 intends to enforce, and the gap was code, not the threshold.**
+The report named it: `BatchFile` at 19 uncovered branches (the whole of `--file`'s error handling) and
+`Options.Companion` at 10 (both spellings of an option). The end-to-end test had only ever fed `batch` a file
+with three good readings, so every refusal in §2.4 was unexercised. B's follow-up (#34) added 21 tests and took
+the merged number to **89.3% / 79.5%**. Setting a gate at a number the project cannot reach is not a gate, it
+is a red build; the right order is measure, then fill the hole, then enforce.
+
+**Writing those tests changed one message in production code, and that is the honest outcome.** `{"readings":[]}`
+and `{"measurements":[]}` are the same bytes to the parser — the field defaults and unknown keys are ignored —
+so the old message claiming "no `measurements` array" was describing a distinction the code could not make. It
+now says "no readings", which is true of both. And an item that is `{}` stays a reading: §7 gives the client no
+vote on whether a reading is valid, and a client that guessed would be a second copy of the validation rules.
+
+**State at the end of Day 4**
+
+- `main` after this record's merge; the day's four merges are #32 (`e30724d`), #33 (`a0aa978`), #34 (`8d9bca4`)
+  and this one
+- 164 tests: 36 `domain`, 59 `service` (13 repository, 41 contract, 5 port), 58 `client`, 11 `e2e`
+- merged coverage **89.3% lines / 79.5% branches**, generated serializers excluded; the blocking threshold is
+  still unset — that is Day 5, and #10 stays open until it lands
+- review rotation held: C → A on #32, A → B on #33 and #34, B → C on this one
+- 18 merges, 18 approvals from somebody other than the author
+- `PORT` overrides the service port; the default is still 8080
