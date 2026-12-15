@@ -64,7 +64,5 @@ object BatchFile {
 
     private fun decodeObject(body: JsonObject, path: String): List<CreateMeasurementRequest> =
         runCatching { ApiJson.decodeFromString<BatchRequest>(body.toString()).measurements }
-            .getOrElse {
-                throw Failure.Usage("--file has no \"measurements\" array: $path - ${it.message}")
-            }
+            .getOrElse { throw Failure.Usage("--file does not hold readings: $path - ${it.message}") }
 }
