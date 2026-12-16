@@ -117,9 +117,9 @@ subprojects {
 //
 // WHERE THE REPORT IS: build/reports/jacoco/jacocoMergedReport/html/index.html
 //
-// This task reports. It does not block. `jacocoTestCoverageVerification` and the 0.75 / 0.75 gate are Day 5's
-// work, and a gate is only worth switching on once the number has been read and the number it is being
-// compared with is known to be reachable.
+// This task reports. The matching `jacocoTestCoverageVerification` below is what blocks, and both read the
+// same classes and execution data, so the printed number and the enforced number are one number. The gate was
+// switched on once — after the number had been read and shown reachable — not before.
 
 /** The modules that ship code. `e2e` has no main source set, so it has nothing to measure. */
 val coverageModules = listOf("domain", "service", "client")
@@ -138,6 +138,22 @@ val coverageModules = listOf("domain", "service", "client")
 val generatedCode = "**/*\$serializer*"
 
 /**
+ * One file tree and one set of execution data, shared by the report and the gate.
+ *
+ * The report prints a number and the gate compares a number. They must be the same number: two separately
+ * written exclusions would produce a gate that fails a build the report describes as green. Shared here, once.
+ */
+val coverageClasses = files(
+    coverageModules.map { module -> project(":$module").layout.buildDirectory.dir("classes/kotlin/main") },
+).asFileTree.matching { exclude(generatedCode) }
+
+val coverageSources = files(coverageModules.map { module -> project(":$module").file("src/main/kotlin") })
+
+val coverageExecData = coverageModules.map { module ->
+    project(":$module").layout.buildDirectory.file("jacoco/test.exec")
+}
+
+/**
  * The merged report: execution data and classes from the three modules, generated code excluded.
  *
  * Registered rather than eagerly configured so that `check` can depend on it without running it during
@@ -148,14 +164,9 @@ val mergedCoverage = tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport
     group = "verification"
     description = "Merged line and branch coverage for domain, service and client, generated code excluded."
     dependsOn(coverageModules.map { module -> project(":$module").tasks.named("test") })
-    executionData.from(
-        coverageModules.map { module -> project(":$module").layout.buildDirectory.file("jacoco/test.exec") },
-    )
-    val classes = files(
-        coverageModules.map { module -> project(":$module").layout.buildDirectory.dir("classes/kotlin/main") },
-    )
-    classDirectories.setFrom(classes.asFileTree.matching { exclude(generatedCode) })
-    sourceDirectories.setFrom(coverageModules.map { module -> project(":$module").file("src/main/kotlin") })
+    executionData.from(coverageExecData)
+    classDirectories.setFrom(coverageClasses)
+    sourceDirectories.setFrom(coverageSources)
     reports {
         xml.required.set(true)
         html.required.set(true)
@@ -163,8 +174,44 @@ val mergedCoverage = tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport
     }
 }
 
+/**
+ * The gate. 0.75 / 0.75 on the merged report, the same counter the report prints.
+ *
+ * `jacocoTestCoverageVerification` is a name Gradle's jacoco plugin also registers inside each subproject,
+ * but this one lives at the root and reads the merged data — a per-module task cannot see the merged tree,
+ * and the merged tree is the one `PROJECT_RECORD.md` and the manual's chapter 8 measure.
+ *
+ * The threshold is the reachable one, measured before it was switched on: 89.3% lines / 79.5% branches at
+ * the end of Day 4. It is a floor against silent regression, not a grade: raising it higher would ask for
+ * tests whose only job is to move a number, and chapter 8 says why the project refuses that.
+ */
+val mergedVerification = tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>(
+    "jacocoTestCoverageVerification",
+) {
+    group = "verification"
+    description = "Fails the build if merged line or branch coverage drops below 0.75."
+    dependsOn(coverageModules.map { module -> project(":$module").tasks.named("test") })
+    executionData.from(coverageExecData)
+    classDirectories.setFrom(coverageClasses)
+    sourceDirectories.setFrom(coverageSources)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.75".toBigDecimal()
+            }
+            limit {
+                counter = "BRANCH"
+                value = "COVEREDRATIO"
+                minimum = "0.75".toBigDecimal()
+            }
+        }
+    }
+}
+
 subprojects {
     tasks.named("check") {
-        dependsOn(mergedCoverage)
+        dependsOn(mergedCoverage, mergedVerification)
     }
 }
