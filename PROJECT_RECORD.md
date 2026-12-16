@@ -325,5 +325,53 @@ prints.
 - review rotation held: C → A on #32 and #36, A → B on #33 and #34, B → C on this one
 - 20 merges, 20 approvals from somebody other than the author
 - `PORT` overrides the service port; the default is still 8080
-- the benchmark prints a null result for the index and a 2.9x-3.6x one for the transaction; neither is written
+- the benchmark prints a null result for the index and a 2.9x-3.6x one for the transaction; neither is written into
   a document by hand
+
+## Day 5 — the gate became real, and it stopped two things in one day
+
+**The threshold was switched on at the number the project had already reached, not at a target.**
+
+#38 wired `jacocoTestCoverageVerification` at the root to the same classes and execution data the merged
+report reads, at 0.75 lines / 0.75 branches, and made every module's `check` depend on it. Two decisions are
+the whole point. The report and the gate share one file tree, so the printed number and the enforced number
+cannot drift apart; and the floor is a floor, not a grade — it sits at the reachable 89.3 / 79.5 measured on
+Day 4 rather than at a number the project would have to write `copy`/`equals` tests to reach. `quality-gate`
+was then made a required status check on `main`, so a red build now greys the merge button instead of being
+a suggestion.
+
+**Red light one was the gate catching an omission in the very author's code, and it did it in the right sentence.**
+
+A's #39 added `OrderStatistics` — median, percentile, interquartile range, median absolute deviation, trimmed
+mean — with no tests. Branch coverage fell to 74.2%, and the check failed with "branches covered ratio is
+0.74, but expected minimum is 0.75": the exact failure a regression should produce, naming the counter and
+the threshold instead of a generic "tests failed". Eighteen tests then covered it, and writing them exposed
+a dead `kept.isEmpty()` branch that trimming less than half can never reach, which was removed rather than
+left as a guess no test could call.
+
+**Red light two was a change the tests rejected before any human got to argue with it.**
+
+B's #40 changed the unreachable exit code from 2 to 0 on the theory that "the service is down" is not the
+caller's fault. `DegradationTest` failed on three cases with `expected <2> but was <0>` — against a genuinely
+closed port, not a mock — and the revert message records why 2 is the contract: a shell pipeline that polls
+`health` until the service is up cannot tell "down" from "fine" when both are 0. The branch merged with no
+net diff, so the history shows the red and the green as two commits.
+
+**Each member saw their own red.**
+
+- A watched the coverage gate fail #39 and read the counter sentence.
+- B watched the degradation suite fail #40 and read the exit-code sentence.
+- C configured both the gate and the required check, then wrote this record.
+
+**State at the end of Day 5**
+
+- `main` after this record's merge; the day's three merges are #38 (`8d2f2af`), #39 (`45ed6f0`) and #40 (`9132986`)
+- `quality-gate` is a required status check on `main`; 1 approval, dismiss stale, conversation resolution and
+  enforce-admins all still hold
+- `jacocoTestCoverageVerification` enforces 0.75 lines / 0.75 branches on the merged report, generated code
+  excluded
+- 182 tests: 54 `domain`, 59 `service`, 58 `client`, 11 `e2e`
+- merged coverage **89.6% lines / 80.5% branches**
+- review rotation held: B → C on #38, C → A on #39, A → B on #40
+- 23 merges, 23 approvals from somebody other than the author
+- two red pull requests, both merged only after the fix: #39 (coverage) and #40 (tests)

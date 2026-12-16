@@ -42,8 +42,8 @@ is a change worth doing in front of the evidence rather than in advance of it.
 With three members, one approval is the requirement, but the reviewer rotates so that every member
 leaves approving reviews in the history. The cycle runs C → A → B → C: no pull request is reviewed
 by the person who wrote it, and the cycle holds **for every pull request**, not once a day — Day 2
-had B review three, Day 1 had C review two. Twenty merges, twenty approvals from somebody other
-than the author.
+had B review three, Day 1 had C review two. Twenty-three merges, twenty-three approvals from somebody
+other than the author.
 
 - a pull request opened by A is reviewed by C
 - one opened by B is reviewed by A
@@ -86,6 +86,9 @@ Filled in as the work lands, so the table can be read against `git log --first-p
 | test/client-refusals-b | #34 | 4 | 21 tests for `--file` and for both spellings of an option | `8d9bca4` |
 | chore/coverage-report-c | #35 | 4 | one merged coverage report, generated serializers excluded | `2d2a230` |
 | feature/benchmark-scaffold-a | #36 | 4 | benchmark module: three scenarios, a null result for the index | `39436cc` |
+| chore/coverage-gate-c | #38 | 5 | the 0.75 / 0.75 gate, on the same number the report prints | `8d2f2af` |
+| feature/order-statistics-a | #39 | 5 | `OrderStatistics`, red without tests, green after 18 | `45ed6f0` |
+| change/unreachable-exit-0-b | #40 | 5 | exit 2 → 0, stopped by `DegradationTest`, reverted to 2 | `9132986` |
 
 Two rows deserve a note. `fix/tag-order-test-a` is the only branch that exists because `main` went
 red: the fix is test-only, and it is recorded rather than hidden. `test/contract-suite-b` is the
@@ -98,3 +101,9 @@ thousand-minute hole in it while the comment claimed 1,440 rows; the same review
 of the DDL that nothing read. Both were fixed in `faabee1` and the approval came after that commit.
 The rotation is what made it visible: the person who wrote the harness was the least likely to notice
 that its own output contradicted its own comment.
+
+Day 5's two red rows are the point of the required check. `feature/order-statistics-a` (#39) dropped
+branch coverage to 74.2% with no tests and `quality-gate` failed with the counter sentence; the tests
+arrived in a second commit. `change/unreachable-exit-0-b` (#40) changed the degradation exit code to 0,
+`DegradationTest` failed on `expected <2> but was <0>`, and the branch merged with no net diff after a
+revert — the history keeps the red and the green as two commits, which is what Day 7's demo points at.
