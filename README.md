@@ -7,11 +7,12 @@ the API.
 The graded subject is the team process around the code: review before merge, a pipeline that
 blocks a bad change, and a release somebody else could deploy. The domain is kept small on purpose.
 
-**Status: Day 4 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
-domain module, a working CLI with all nine commands, and 164 tests; `quality-gate` runs build, tests
-and detekt on every pull request. A `benchmark` module measures the schema rather than asserting it,
-and on its first honest run it measured nothing — see [Benchmark](#benchmark). The coverage
-threshold that blocks a merge is Day 5's work, the release is Day 6's.
+**Status: Day 5 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
+domain module, a working CLI with all nine commands, and 182 tests. `quality-gate` runs build, tests
+and detekt on every pull request, and it is now a **required** status check on `main`: a red build
+greys the merge button instead of being a suggestion. The merged coverage gate enforces 0.75 lines /
+0.75 branches and has already stopped two bad changes — see [How changes reach `main`](#how-changes-reach-main).
+The release is Day 6's.
 
 ## Team
 
@@ -47,16 +48,16 @@ result.
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17      # Windows: $env:JAVA_HOME="C:\path\to\jdk-17"
-./gradlew clean build                 # compiles, runs 164 tests, runs detekt, writes the coverage report
+./gradlew clean build                 # compiles, runs 182 tests, runs detekt, checks coverage
 ```
 
 `build` fails on a detekt finding, because `check` depends on it — the analysis is not a separate
 command somebody has to remember. It also produces one **merged** coverage report,
-`build/reports/jacoco/jacocoMergedReport/html/index.html`, and `check` depends on that too, so the
-number exists without anybody asking for it. kotlinx's generated serializers are excluded from it:
-they are compiled code with no call site a test can reach, and including them would measure the
-library rather than the project. The threshold that fails a build arrives on Day 5 — today the report
-reports. It currently reads **89% lines, 79% branches**.
+`build/reports/jacoco/jacocoMergedReport/html/index.html`, and `check` depends on the report and on
+`jacocoTestCoverageVerification`, so the number exists and is enforced without anybody asking for it.
+kotlinx's generated serializers are excluded from both, because they are compiled code with no call
+site a test can reach, and including them would measure the library rather than the project. The gate
+is 0.75 lines / 0.75 branches on the merged report; it currently reads **89.6% lines, 80.5% branches**.
 
 ## Run it
 
@@ -107,7 +108,9 @@ copied out of a terminal by hand.
 A branch, a pull request, one approving review from somebody other than the author, a green
 `quality-gate`, a merge commit. No squash, no direct pushes, no self-approval. The reviewer rotates
 — A's pull requests are reviewed by C, B's by A, C's by B — so every member leaves approving
-reviews in the history rather than one person approving everything.
+reviews in the history rather than one person approving everything. `quality-gate` is a required
+check, and the merged coverage gate inside it is the same: both have already turned a merge button
+grey on Day 5, once for untested code and once for a test-breaking change.
 
 `BRANCHING_MODEL.md` has the rules and the list of branches used so far; `PROJECT_RECORD.md` has
 the reasons behind the decisions, written on the day they were made.
