@@ -34,3 +34,9 @@ dependencies {
 // artifact naming and the release wiring are Day 6's business. Deliberately left at its default
 // `-all` classifier: pointing it at the plain jar name collides with the application plugin's own
 // distribution tasks, and that is a fight worth having once, with the packaging, rather than now.
+//
+// Day 6 names it. The release ships a jar that says what it is — `lab-measurement-client-1.0.0-all.jar` —
+// rather than a bare `client-1.0.0-all.jar`, and the service jar gets the matching name beside it.
+tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar") {
+    archiveBaseName.set("lab-measurement-client")
+}
