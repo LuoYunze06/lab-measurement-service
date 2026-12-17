@@ -7,12 +7,13 @@ the API.
 The graded subject is the team process around the code: review before merge, a pipeline that
 blocks a bad change, and a release somebody else could deploy. The domain is kept small on purpose.
 
-**Status: Day 5 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
+**Status: Day 6 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
 domain module, a working CLI with all nine commands, and 182 tests. `quality-gate` runs build, tests
-and detekt on every pull request, and it is now a **required** status check on `main`: a red build
-greys the merge button instead of being a suggestion. The merged coverage gate enforces 0.75 lines /
-0.75 branches and has already stopped two bad changes — see [How changes reach `main`](#how-changes-reach-main).
-The release is Day 6's.
+and detekt on every pull request and is a **required** status check on `main`; the merged coverage
+gate enforces 0.75 lines / 0.75 branches and has already stopped two bad changes — see
+[How changes reach `main`](#how-changes-reach-main). Day 6 shipped **v1.0**: a release carrying
+`lab-measurement-service-1.0.0-all.jar` and `lab-measurement-client-1.0.0-all.jar`, both runnable
+with `java -jar`.
 
 ## Team
 
@@ -76,6 +77,19 @@ development address is still the truth.
 The service keeps its H2 file under `runtime/`, which is ignored by git; deleting that directory is
 how you start from an empty database.
 
+## Release
+
+`v1.0` is published as a
+[GitHub Release](https://github.com/LuoYunze06/lab-measurement-service/releases/tag/v1.0) with two
+fat jars, each built by CI from the tagged commit and each runnable with `java -jar`:
+
+- `lab-measurement-service-1.0.0-all.jar` — the REST service
+- `lab-measurement-client-1.0.0-all.jar` — the command-line client
+
+The release job builds the jars once in `quality-gate`, uploads them as an artifact, and publishes
+them with generated release notes; it runs no Gradle of its own, which is what lets it survive Maven
+Central rate-limiting the runners. The 429 episode and the retry are in `PROJECT_RECORD.md`.
+
 ## Benchmark
 
 `benchmark/` answers a question the service's own tests cannot: are the three query indexes worth
@@ -99,9 +113,12 @@ moves in both directions — one run had the index 3.6x *slower*. Ten thousand r
 cache, so the scan never reaches the index to be helped by it. The insert comparison does clear the
 noise: one transaction is between 2.9x and 3.6x faster than one statement per row, across runs.
 
-Day 6 either raises the row count until the index effect clears the noise, or quotes the transaction
-figure. Whatever the release commit prints is what gets quoted; no number in this repository is
-copied out of a terminal by hand.
+Day 6 raised the row count to 20,000 and measured three things: writing 1,000 rows runs 293.0 ms
+one-statement-per-transaction, 84.8 ms in one transaction (3.5x), and 75.4 ms with a JDBC batch on
+top (1.12x); a full-history range over 10,000 rows reads 2.669 ms with the index and 1.113 ms
+without it — the index is 2.4x *slower* at this size, and that is reported rather than hidden; the
+aggregate over 10,000 rows is 0.209 ms in SQL against 7.500 ms pulling the whole column into Kotlin
+(36x). No number in this repository is copied out of a terminal by hand.
 
 ## How changes reach `main`
 

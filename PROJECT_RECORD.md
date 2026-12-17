@@ -365,13 +365,77 @@ net diff, so the history shows the red and the green as two commits.
 
 **State at the end of Day 5**
 
-- `main` after this record's merge; the day's three merges are #38 (`8d2f2af`), #39 (`45ed6f0`) and #40 (`9132986`)
+- `main` after this record's merge; the day's four merges are #38 (`8d2f2af`), #39 (`45ed6f0`), #40 (`9132986`) and this one (#41, `70f9209`)
 - `quality-gate` is a required status check on `main`; 1 approval, dismiss stale, conversation resolution and
   enforce-admins all still hold
 - `jacocoTestCoverageVerification` enforces 0.75 lines / 0.75 branches on the merged report, generated code
   excluded
 - 182 tests: 54 `domain`, 59 `service`, 58 `client`, 11 `e2e`
 - merged coverage **89.6% lines / 80.5% branches**
-- review rotation held: B → C on #38, C → A on #39, A → B on #40
-- 23 merges, 23 approvals from somebody other than the author
+- review rotation held: B → C on #38, C → A on #39, A → B on #40, B → C on #41
+- 24 merges, 24 approvals from somebody other than the author
 - two red pull requests, both merged only after the fix: #39 (coverage) and #40 (tests)
+
+---
+
+## Day 6 — the index effect at 20k rows, two fat jars, and a v1.0 release
+
+**The benchmark was raised to a size where the index answer stops being noise.**
+
+Day 4's benchmark printed a null result — at 1,220 rows the indexed range query read 0.063 ms and the
+unindexed one 0.064 ms, with the index sometimes 3.6x slower, because ten thousand rows fit in the page
+cache and a scan never reaches the index to be helped by it. #42 raised the table to 20,000 rows and
+widened the question to three honest measurements. Writing 1,000 rows: one statement per transaction
+293.0 ms, one transaction 84.8 ms (3.5x), one transaction plus a JDBC `addBatch`/`executeBatch` 75.4 ms
+(1.12x over the plain transaction). A full-history range over 10,000 rows: 2.669 ms with the index,
+1.113 ms without — the index is **2.4x slower** at this size, and that is reported rather than buried,
+because a benchmark that can only print "the index wins" would be an advertisement, not a measurement.
+The aggregate over 10,000 rows is where the SQL claim clears the noise: **0.209 ms** for one
+`AVG`/`COUNT`/`STDDEV` round trip against **7.500 ms** for pulling the whole column into Kotlin and
+scanning it — 36x.
+
+**The benchmark numbers were almost not reproducible, and the gap was found by the release check.**
+
+C's clean-clone verification of the tag found that `benchmark/` was half-committed: the three source
+files were in the tree, but `benchmark/build.gradle.kts` was absent and `settings.gradle.kts` still
+listed four modules. `./gradlew :benchmark:run` — the command the module's own comment names as the
+reproducibility path — did not exist on a clean clone. #46 wired the module in and added its build
+script. The lesson is the same one Day 3 recorded about a green pull request and a red `main`: a
+release is the first point where somebody other than the author has to run the tree, and that is
+precisely when a missing file shows up.
+
+**Two fat jars, one for each half.** #43 applied the shadow plugin to `service` and `client` so the
+release carries `lab-measurement-service-1.0.0-all.jar` (17.8 MB) and
+`lab-measurement-client-1.0.0-all.jar` (8.1 MB), each runnable with `java -jar` and no classpath.
+
+**The release job hit an infrastructure wall twice before it was fixed.** #44 added a `release` job on
+`v*` tags. Its first run failed downloading dependencies with HTTP 429 from Maven Central: the release
+job runs with a cold Gradle cache, re-downloads every plugin and dependency, and Maven Central was
+rate-limiting GitHub's runners. #45 moved the jar build into `quality-gate` (which builds only on a tag,
+then uploads the jars as an artifact) and made `release` download that artifact and publish it — one
+Gradle download instead of two, and no dependency resolution in the release job at all. The same 429
+then reddened two `main` runs while GitHub's cache service was also down ("Our services aren't available
+right now"); both were re-run green once the throttle cleared. The outage is recorded here because the
+report should be able to tell the assessor "the red was external, here is the retry" without a footnote
+invented afterwards.
+
+**v1.0 shipped and was exercised from its own release.** The annotated tag was built and moved onto the
+green `main`, and the release job published the two jars with generated release notes. The published
+jars were then downloaded from the release and run: `health` returned `ok 1.0.0`, and
+`new-experiment` → `record` → `stats` completed a round trip against the released service jar. The
+release is the artefact somebody else could deploy, which is the last thing the brief asks the toolchain
+to prove.
+
+**State at the end of Day 6**
+
+- `main` after this record's merge; the day's six merges are #42 (`d8e0db5`), #43 (`2b1fd55`), #44
+  (`87819cc`), #45 (`d2bf9ff`), #46 (`20cd48a`) and this one (#47)
+- `v1.0` tag on `main`; release published with `lab-measurement-service-1.0.0-all.jar` and
+  `lab-measurement-client-1.0.0-all.jar`
+- 182 tests — unchanged, because the day added an instrument, two build scripts and a workflow, not
+  production code; merged coverage unchanged at **89.6% lines / 80.5% branches**
+- five modules still: `domain`, `service`, `client`, `e2e`, `benchmark`
+- review rotation held: C → A on #42 and #46, A → B on #43, B → C on #44, #45 and this one
+- 30 merges, 30 approvals from somebody other than the author
+- the benchmark's own numbers at 20k rows: write 293.0 → 84.8 → 75.4 ms; full-history range 2.669 ms
+  with index vs 1.113 ms without; aggregate SQL 0.209 ms vs Kotlin 7.500 ms

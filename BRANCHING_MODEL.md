@@ -29,21 +29,21 @@ does not fit "feature", and pretending it does makes the history harder to read,
 | Approving reviews | 1 |
 | Dismiss stale approvals on new commits | yes |
 | Require conversation resolution | yes |
-| Require status checks | `quality-gate` — **still unset**, that is Day 5 |
+| Require status checks | `quality-gate` (required since Day 5) |
 | Include administrators | yes |
 | Allow force push / deletion | no |
 
-The pipeline exists and is green; the rule that *requires* it is deliberately left until Day 5,
-because a required check can only be selected after it has run once, and because making it required
-is a change worth doing in front of the evidence rather than in advance of it.
+The rule that *requires* `quality-gate` landed on Day 5, after the pipeline had run green and the
+coverage gate had stopped its first real regression; it was switched on in front of that evidence
+rather than in advance of it.
 
 ## Review rotation
 
 With three members, one approval is the requirement, but the reviewer rotates so that every member
 leaves approving reviews in the history. The cycle runs C → A → B → C: no pull request is reviewed
 by the person who wrote it, and the cycle holds **for every pull request**, not once a day — Day 2
-had B review three, Day 1 had C review two. Twenty-three merges, twenty-three approvals from somebody
-other than the author.
+had B review three, Day 1 had C review two. Twenty-four merges through Day 5, twenty-four approvals
+from somebody other than the author.
 
 - a pull request opened by A is reviewed by C
 - one opened by B is reviewed by A
@@ -86,9 +86,16 @@ Filled in as the work lands, so the table can be read against `git log --first-p
 | test/client-refusals-b | #34 | 4 | 21 tests for `--file` and for both spellings of an option | `8d9bca4` |
 | chore/coverage-report-c | #35 | 4 | one merged coverage report, generated serializers excluded | `2d2a230` |
 | feature/benchmark-scaffold-a | #36 | 4 | benchmark module: three scenarios, a null result for the index | `39436cc` |
+| docs/day4-record-c | #37 | 4 | Day 4 in the record | `de058a7` |
 | chore/coverage-gate-c | #38 | 5 | the 0.75 / 0.75 gate, on the same number the report prints | `8d2f2af` |
 | feature/order-statistics-a | #39 | 5 | `OrderStatistics`, red without tests, green after 18 | `45ed6f0` |
 | change/unreachable-exit-0-b | #40 | 5 | exit 2 → 0, stopped by `DegradationTest`, reverted to 2 | `9132986` |
+| docs/day5-record-c | #41 | 5 | Day 5 in the record | `70f9209` |
+| feature/benchmark-day6-a | #42 | 6 | 20k rows, three write variants, full-history range, SQL-vs-Kotlin aggregate | `d8e0db5` |
+| feature/shadow-jars-b | #43 | 6 | shadow fat jars for service and client | `2b1fd55` |
+| feature/release-job-c | #44 | 6 | a release job on `v*` tags | `87819cc` |
+| feature/release-job-fix-c | #45 | 6 | build the jars in the gate, hand them to the release job | `d2bf9ff` |
+| feature/benchmark-wiring-day6-a | #46 | 6 | wire benchmark into the build; it had shipped source-only | `20cd48a` |
 
 Two rows deserve a note. `fix/tag-order-test-a` is the only branch that exists because `main` went
 red: the fix is test-only, and it is recorded rather than hidden. `test/contract-suite-b` is the
