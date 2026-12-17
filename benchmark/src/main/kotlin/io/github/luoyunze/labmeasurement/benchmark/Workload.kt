@@ -14,7 +14,7 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The four things worth timing, each as a plain JDBC loop.
+ * The six things worth timing, each as a plain JDBC loop.
  *
  * No abstraction over the driver, no connection pool and no service in the middle: the point is to change one
  * thing at a time (indexes, transaction boundaries) and read a number. Every function takes a [Connection] so
@@ -53,6 +53,25 @@ object Workload {
         return count
     }
 
+    /**
+     * The same inserts through `addBatch` / `executeBatch`, inside one transaction.
+     *
+     * This is the shape `MeasurementRepository.insertAll` actually uses, and the third rung of the write
+     * ladder the harness reports: one statement per transaction, one transaction, one batch. Each step moves
+     * one decision — commit timing, then statement round trips — so the numbers can say which decision bought
+     * what, rather than bundling them into a single "fast because it is".
+     */
+    fun insertBatch(connection: Connection, count: Int, start: Instant): Int {
+        connection.prepareStatement(INSERT).use { statement ->
+            repeat(count) { index ->
+                bind(statement, start.plusSeconds(index.toLong() * SECONDS_BETWEEN_READINGS), index)
+                statement.addBatch()
+            }
+            statement.executeBatch()
+        }
+        return count
+    }
+
     /** A one-day window over one experiment: the query `GET /measurements` becomes. */
     fun rangeQuery(connection: Connection, experimentId: String, from: Instant, to: Instant): Int {
         connection.prepareStatement(RANGE).use { statement ->
@@ -74,6 +93,27 @@ object Workload {
             statement.executeQuery().use { rows ->
                 rows.next()
                 return if (rows.getInt("n") == 0) null else rows.getDouble("mean")
+            }
+        }
+    }
+
+    /**
+     * The same mean, computed the slow way: every reading of one experiment is pulled back and summed in
+     * Kotlin. The SQL [aggregate] answers count, min, max, mean and deviation in one round trip; this one
+     * ships the whole column and only works out the mean, so it is being given the easier job and still
+     * expected to lose. The comparison is about the data movement, not the arithmetic.
+     */
+    fun scanAggregate(connection: Connection, experimentId: String): Double? {
+        connection.prepareStatement("SELECT reading_value FROM measurement WHERE experiment_id = ?").use { statement ->
+            statement.setString(1, experimentId)
+            statement.executeQuery().use { rows ->
+                var count = 0
+                var sum = 0.0
+                while (rows.next()) {
+                    sum += rows.getDouble("reading_value")
+                    count += 1
+                }
+                return if (count == 0) null else sum / count
             }
         }
     }
@@ -138,8 +178,8 @@ object Workload {
      * One minute apart, so a 24-hour window is a bit over a thousand rows - and the harness prints the count it
      * read rather than a figure asserted here. Two things make the count what it is and neither is worth hiding:
      * the experiment alternates on every row, so one experiment sees half of them; and the first thousand minutes
-     * carry two rows each, because both insert scenarios write the same span (that is the point of them - the
-     * same inserts, a different transaction boundary).
+     * carry three rows each, because all three insert scenarios write the same span (that is the point of them -
+     * the same inserts, a different transaction or batch boundary).
      */
     const val SECONDS_BETWEEN_READINGS = 60L
     const val SENSOR_COUNT = 10

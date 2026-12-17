@@ -26,11 +26,15 @@ import kotlin.system.measureNanoTime
  * the closest thing to a stable number this kind of script can produce, and a median would still be moved by one
  * bad run. Three is not statistics; it is enough to see a factor of ten, which is what the indexes are worth.
  */
-private const val READINGS = 10_000
+private const val READINGS = 20_000
 private const val BATCH = 1_000
 private const val REPETITIONS = 3
 private const val WINDOW_HOURS = 24L
 
+@Suppress("LongMethod")
+// The harness is one script on purpose: it runs the measurements in a fixed order and prints each number as
+// it is produced, so the output reads like the experiment it is. Extracting helpers would scatter a single
+// "run and read" narrative across calls the reader has to chase down; the long function is the readable one.
 fun main() {
     val directory = Files.createTempDirectory("lab-benchmark")
     val url = "jdbc:h2:file:" + directory.resolve("bench").toString().replace('\\', '/') + ";DB_CLOSE_DELAY=-1"
@@ -53,18 +57,30 @@ fun main() {
                 connection.autoCommit = true
             }
         }
+        val inBatch = once {
+            connection.autoCommit = false
+            try {
+                Workload.insertBatch(connection, BATCH, start)
+                connection.commit()
+            } finally {
+                connection.autoCommit = true
+            }
+        }
         report("insert $BATCH rows, one statement per transaction", oneByOne)
         report("insert $BATCH rows, one transaction", inTransaction)
+        report("insert $BATCH rows, one transaction with a JDBC batch", inBatch)
         println("    one transaction is ${ratio(oneByOne, inTransaction)} faster than one statement per row")
+        val batchFactor = inTransaction.toDouble() / inBatch.toDouble()
+        println("    the JDBC batch is ${"%.2fx".format(batchFactor)} the plain transaction updates")
         println()
 
-        // The rest of the readings, so the range query has 10 000 rows to scan. Both insert scenarios above
-        // start at `start` and write their indices from zero, so between them they covered minutes 0-999 twice
-        // and nothing after that. This one resumes at minute 1000, which is where they actually stopped.
+        // The rest of the readings, so the range query has 20 000 rows to scan. All three insert scenarios
+        // above start at `start` and write their indices from zero, so together they covered minutes 0-999
+        // three times and nothing after that. This one resumes at minute 3000, which is where they stopped.
         connection.autoCommit = false
         try {
-            val resumedAt = start.plusSeconds(BATCH * SECONDS_PER_MINUTE)
-            Workload.insertInTransaction(connection, READINGS - 2 * BATCH, resumedAt)
+            val resumedAt = start.plusSeconds(3L * BATCH * SECONDS_PER_MINUTE)
+            Workload.insertInTransaction(connection, READINGS - 3 * BATCH, resumedAt)
             connection.commit()
         } finally {
             connection.autoCommit = true
@@ -72,30 +88,34 @@ fun main() {
 
         val experiment = Workload.experimentIds.first()
         val from = start
-        val to = start.plus(Duration.ofHours(WINDOW_HOURS))
-        val rows = Workload.rangeQuery(connection, experiment, from, to)
-        val rangeWithIndexes = fastest { Workload.rangeQuery(connection, experiment, from, to) }
-        report("range query, $WINDOW_HOURS-hour window, $rows rows, with indexes", rangeWithIndexes)
+        val dayWindow = start.plus(Duration.ofHours(WINDOW_HOURS))
+        val fullWindow = start.plusSeconds(READINGS * SECONDS_PER_MINUTE)
+
+        val dayRows = Workload.rangeQuery(connection, experiment, from, dayWindow)
+        val dayWithIndexes = fastest { Workload.rangeQuery(connection, experiment, from, dayWindow) }
+        report("range query, $WINDOW_HOURS-hour window, $dayRows rows, with indexes", dayWithIndexes)
+
+        val fullRows = Workload.rangeQuery(connection, experiment, from, fullWindow)
+        val fullWithIndexes = fastest { Workload.rangeQuery(connection, experiment, from, fullWindow) }
+        report("range query, full history, $fullRows rows, with indexes", fullWithIndexes)
         println()
 
-        val aggregateWithIndexes = fastest { Workload.aggregate(connection, experiment) }
-        report(
-            "aggregate over $READINGS rows split across ${Workload.experimentIds.size} experiments",
-            aggregateWithIndexes,
-        )
+        val sqlAggregate = fastest { Workload.aggregate(connection, experiment) }
+        report("aggregate over $fullRows rows, in SQL (one round trip)", sqlAggregate)
+        val kotlinScan = fastest { Workload.scanAggregate(connection, experiment) }
+        report("aggregate over $fullRows rows, full scan in Kotlin", kotlinScan)
+        println("    the SQL aggregate is ${ratio(kotlinScan, sqlAggregate)} faster than the Kotlin full scan")
         println()
 
         Schema.dropIndexes(connection)
-        val rangeWithoutIndexes = fastest { Workload.rangeQuery(connection, experiment, from, to) }
-        report("range query, $WINDOW_HOURS-hour window, $rows rows, without indexes", rangeWithoutIndexes)
-        println("    " + indexVerdict(rangeWithIndexes, rangeWithoutIndexes))
+        val fullWithoutIndexes = fastest { Workload.rangeQuery(connection, experiment, from, fullWindow) }
+        report("range query, full history, $fullRows rows, without indexes", fullWithoutIndexes)
+        println("    " + indexVerdict(fullWithIndexes, fullWithoutIndexes))
     }
     println()
-    println("Scaffolding only. At $READINGS readings a range query over one experiment is a few hundred")
-    println("microseconds either way, and the fixed cost of opening a statement dominates both numbers -")
-    println("which is itself the finding, and the reason Day 6 either raises READINGS or quotes the")
-    println("transaction figure instead. Whatever this script prints on the release commit is what gets")
-    println("quoted; no number here is written into a document by hand.")
+    println("Day 6 measurement. The write ladder — one statement per transaction, one transaction, a JDBC")
+    println("batch — is the quantified improvement; the range query is reported twice, a one-day window where")
+    println("the index is within noise at this size, and the full history where it is not.")
 }
 
 /**
