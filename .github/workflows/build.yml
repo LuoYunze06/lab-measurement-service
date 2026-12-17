@@ -7,8 +7,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Read-only by default. The release step that needs to write gets `contents: write` on its own job
-# once it exists — a workflow-wide write permission is a bigger door than the job needs.
+# Read-only by default. Only the release job — which creates the release and uploads the two jars — is
+# widened to contents: write; a workflow-wide write permission is a bigger door than that job needs.
 permissions:
   contents: read
 
@@ -35,6 +35,23 @@ jobs:
       - name: Build and test
         run: ./gradlew clean build --console=plain --no-daemon
 
+      # Only a tag needs the jars. They are built here, in the same job and against the same warm
+      # Gradle cache as the gate, rather than in the release job where a second Gradle run would
+      # re-download every dependency and could trip Maven Central's rate limit.
+      - name: Build the two fat jars
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: ./gradlew :service:shadowJar :client:shadowJar --console=plain --no-daemon
+
+      - name: Hand the fat jars to the release job
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: fat-jars
+          path: |
+            service/build/libs/*-all.jar
+            client/build/libs/*-all.jar
+          if-no-files-found: error
+
       - name: Keep the test report when something fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -44,8 +61,10 @@ jobs:
           if-no-files-found: ignore
 
   # The "publishes an artefact on a tag" half of the brief. It runs only for a `v*` tag, waits for the
-  # quality gate on that same tag, and then turns the two fat jars into a GitHub release whose notes are
-  # generated from the change history rather than typed by hand.
+  # quality gate on that same tag, then downloads the jars that job built and turns them into a GitHub
+  # release whose notes are generated from the change history rather than typed by hand. The release job
+  # deliberately does no Gradle work of its own: the jars come from the gate, so this job is just the
+  # smallest door that writes.
   release:
     name: release
     if: startsWith(github.ref, 'refs/tags/v')
@@ -55,22 +74,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v3
-
-      - name: Build the two fat jars
-        run: ./gradlew :service:shadowJar :client:shadowJar --console=plain --no-daemon
+          name: fat-jars
+          path: jars
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            service/build/libs/*-all.jar
-            client/build/libs/*-all.jar
+            jars/service/build/libs/*-all.jar
+            jars/client/build/libs/*-all.jar
