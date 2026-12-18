@@ -280,7 +280,7 @@ class ApiServer(private val database: Database) {
          * §5.8's `version`. Kept beside the routes it describes; Day 6 changes it in the same commit as the
          * release tag, because a version in two files is a version that will disagree with itself.
          */
-        const val SERVICE_VERSION: String = "1.0.0"
+        const val SERVICE_VERSION: String = "1.1.0"
 
         /** `-1000000`-style refusals are 400; a missing reference is 404. */
         fun statusOf(error: DomainError): HttpStatusCode = when (error) {

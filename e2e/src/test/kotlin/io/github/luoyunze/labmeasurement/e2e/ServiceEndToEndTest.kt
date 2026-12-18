@@ -42,7 +42,7 @@ class ServiceEndToEndTest {
         val run = run("health")
 
         assertEquals(0, run.code, run.err)
-        assertEquals("ok 1.0.0", run.out.trim())
+        assertEquals("ok 1.1.0", run.out.trim())
         assertEquals("", run.err)
     }
 

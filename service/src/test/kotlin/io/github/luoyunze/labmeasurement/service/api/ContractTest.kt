@@ -64,7 +64,7 @@ class ContractTest {
         assertEquals(HttpStatusCode.OK, answer.status)
         val health = ApiJson.decodeFromString<HealthResponse>(answer.body)
         assertEquals("ok", health.status)
-        assertEquals("1.0.0", health.version)
+        assertEquals("1.1.0", health.version)
     }
 
     // ------------------------------------------------------------------ §5.1 POST /experiments
