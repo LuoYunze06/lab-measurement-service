@@ -27,7 +27,7 @@ extensions.configure<org.gradle.testing.jacoco.plugins.JacocoPluginExtension> {
 
 allprojects {
     group = "io.github.luoyunze"
-    version = "1.0.0"
+    version = "1.1.0"
 }
 
 subprojects {
