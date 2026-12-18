@@ -188,7 +188,7 @@ No options. Prints `ok <version>` and exits 0 when the service is up.
 
 ```
 $ client health
-ok 1.0.0
+ok 1.1.0
 ```
 
 ### 2.9 `help`

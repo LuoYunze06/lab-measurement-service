@@ -439,3 +439,35 @@ to prove.
 - 30 merges, 30 approvals from somebody other than the author
 - the benchmark's own numbers at 20k rows: write 293.0 → 84.8 → 75.4 ms; full-history range 2.669 ms
   with index vs 1.113 ms without; aggregate SQL 0.209 ms vs Kotlin 7.500 ms
+
+---
+
+## Day 7 — 2026-12-18
+
+**The demonstration change is a version bump, on purpose.**
+
+Day 7's brief is one live change travelling from a commit to a green pipeline to a released
+artefact. The change chosen is the smallest one that produces a new artefact: the project version
+moves from `1.0.0` to `1.1.0` in the root build, and `SERVICE_VERSION` in the service moves with it,
+so the jar name and the `/health` response cannot disagree. The two assertions that read the version
+are updated in the same commit (#48, C opened and B reviewed). Nothing else changes — the point of
+the demonstration is the pipeline, not the code.
+
+**This record, and the last steps of the submission.** This entry is #49. The remaining steps — the
+`v1.1` annotated tag and release, closing the two Day 7 issues, moving the last board cards to Done,
+and handing in the final report — are completed immediately after this merge, on the final `main`.
+The report is written as Markdown and exported to PDF, and it contains the design, the toolchain
+decisions and their justification, the results, the team process, and a contribution statement for
+each member.
+
+**State at the end of Day 7**
+
+- 32 merges: #48 (version bump) and #49 (this record) on top of the 30 through Day 6
+- `v1.1` tag on the final `main`; release published with `lab-measurement-service-1.1.0-all.jar` and
+  `lab-measurement-client-1.1.0-all.jar`
+- 182 tests — unchanged, the day changed two strings and two assertions, not production logic;
+  merged coverage still **89.6% lines / 80.5% branches**
+- review rotation held: B → C on #48 and #49
+- issues #15 (clean-clone check) and #16 (demonstration and the three artefacts) closed; the board
+  is all Done
+- final report delivered in the team folder and referenced from this record

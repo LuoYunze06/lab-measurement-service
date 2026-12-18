@@ -7,12 +7,13 @@ the API.
 The graded subject is the team process around the code: review before merge, a pipeline that
 blocks a bad change, and a release somebody else could deploy. The domain is kept small on purpose.
 
-**Status: Day 6 of 7 complete.** `main` carries the eight-endpoint service over H2, the shared
+**Status: all seven days complete.** `main` carries the eight-endpoint service over H2, the shared
 domain module, a working CLI with all nine commands, and 182 tests. `quality-gate` runs build, tests
 and detekt on every pull request and is a **required** status check on `main`; the merged coverage
 gate enforces 0.75 lines / 0.75 branches and has already stopped two bad changes — see
-[How changes reach `main`](#how-changes-reach-main). Day 6 shipped **v1.0**: a release carrying
-`lab-measurement-service-1.0.0-all.jar` and `lab-measurement-client-1.0.0-all.jar`, both runnable
+[How changes reach `main`](#how-changes-reach-main). Day 6 shipped **v1.0**; Day 7's demonstration
+change bumped the version to **v1.1**, released as
+`lab-measurement-service-1.1.0-all.jar` and `lab-measurement-client-1.1.0-all.jar`, both runnable
 with `java -jar`.
 
 ## Team
@@ -65,8 +66,8 @@ is 0.75 lines / 0.75 branches on the merged report; it currently reads **89.6% l
 ```bash
 ./gradlew :service:run                # binds 0.0.0.0:8080 unless PORT says otherwise
 PORT=9090 ./gradlew :service:run      # Windows: $env:PORT="9090"; ./gradlew :service:run
-curl localhost:8080/health            # {"status":"ok","version":"1.0.0"}
-./gradlew :client:run --args="health" # ok 1.0.0
+curl localhost:8080/health            # {"status":"ok","version":"1.1.0"}
+./gradlew :client:run --args="health" # ok 1.1.0
 ```
 
 `PORT` exists for the tests rather than for deployment: the integration tests in `e2e/` start a real
@@ -79,12 +80,12 @@ how you start from an empty database.
 
 ## Release
 
-`v1.0` is published as a
-[GitHub Release](https://github.com/LuoYunze06/lab-measurement-service/releases/tag/v1.0) with two
+`v1.1` is the release assessed for the submission, published as a
+[GitHub Release](https://github.com/LuoYunze06/lab-measurement-service/releases/tag/v1.1) with two
 fat jars, each built by CI from the tagged commit and each runnable with `java -jar`:
 
-- `lab-measurement-service-1.0.0-all.jar` — the REST service
-- `lab-measurement-client-1.0.0-all.jar` — the command-line client
+- `lab-measurement-service-1.1.0-all.jar` — the REST service
+- `lab-measurement-client-1.1.0-all.jar` — the command-line client
 
 The release job builds the jars once in `quality-gate`, uploads them as an artifact, and publishes
 them with generated release notes; it runs no Gradle of its own, which is what lets it survive Maven
