@@ -96,6 +96,12 @@ Filled in as the work lands, so the table can be read against `git log --first-p
 | feature/release-job-c | #44 | 6 | a release job on `v*` tags | `87819cc` |
 | feature/release-job-fix-c | #45 | 6 | build the jars in the gate, hand them to the release job | `d2bf9ff` |
 | feature/benchmark-wiring-day6-a | #46 | 6 | wire benchmark into the build; it had shipped source-only | `20cd48a` |
+| docs/day6-record-c | #47 | 6 | Day 6 in the record (benchmark numbers, fat jars, v1.0) | `6b30630` |
+| release/v1.1.0-c | #48 | 7 | version 1.0.0 → 1.1.0: root build + `SERVICE_VERSION` + two assertions | `18a946b` |
+| docs/day7-record-c | #49 | 7 | Day 7 in the record; README and docs brought to v1.1 | — |
+
+A merge column of `—` is the record pull request's own row: its merge commit did not exist when the
+row was written.
 
 Two rows deserve a note. `fix/tag-order-test-a` is the only branch that exists because `main` went
 red: the fix is test-only, and it is recorded rather than hidden. `test/contract-suite-b` is the

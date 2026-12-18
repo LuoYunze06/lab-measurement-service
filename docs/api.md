@@ -211,7 +211,7 @@ time, deliberately: a silent `204` for a row that was never there would hide a c
 `200`:
 
 ```json
-{ "status": "ok", "version": "1.0.0" }
+{ "status": "ok", "version": "1.1.0" }
 ```
 
 Answers without touching the database — its job is to say whether the process is up, and that is what
